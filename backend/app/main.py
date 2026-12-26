@@ -46,7 +46,9 @@ def health() -> dict[str, str]:
 
 app.include_router(api)
 # /mcp is handed to the MCP app as is. A mount would redirect /mcp to /mcp/, which some clients don't follow.
-app.router.routes.append(Route("/mcp", endpoint=mcp_app))
+# /mcp/ is served the same way, so a client that adds the slash gets an answer instead of the web app's 405.
+for path in ("/mcp", "/mcp/"):
+    app.router.routes.append(Route(path, endpoint=mcp_app))
 
 if STATIC.exists():
     app.mount("/assets", StaticFiles(directory=STATIC / "assets"))

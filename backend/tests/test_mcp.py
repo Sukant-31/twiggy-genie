@@ -33,6 +33,14 @@ def test_no_or_bad_token_is_401():
     assert httpx.post(f"{BASE}/mcp", json=body, headers=headers).status_code == 401
 
 
+@pytest.mark.parametrize("path", ["/mcp", "/mcp/"])
+def test_mcp_answers_on_both_paths_without_redirecting(path):
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+    headers = {"Accept": "application/json, text/event-stream", "Authorization": f"Bearer {token_for()}"}
+    response = httpx.post(f"{BASE}{path}", json=body, headers=headers, follow_redirects=False)
+    assert response.status_code == 200 and "place_order" in response.text
+
+
 @pytest.mark.parametrize("mode", ["auto", "legacy"])  # current and older protocol versions
 def test_tools_have_typed_schemas(mode):
     async def steps(mcp):
