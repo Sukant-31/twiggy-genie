@@ -68,7 +68,8 @@ DishId = Annotated[str, Field(description="A dish_id returned by search_restaura
 def search_restaurants(
     query: Annotated[str, Field(description="Dish, ingredient or restaurant name, e.g. 'paneer tikka'. Leave empty "
                                 "for open requests; use the filters for spice, price and time.", max_length=120)] = "",
-    cuisine: Annotated[str | None, Field(description="e.g. 'South Indian'", max_length=60)] = None,
+    cuisine: Annotated[str | None, Field(description="One of: South Indian, North Indian, Chinese, Biryani, Street Food, "
+                                         "Healthy, Seafood, Desserts", max_length=60)] = None,
     veg_only: Annotated[bool, Field(description="Vegetarian dishes only, for this search")] = False,
     jain_only: Annotated[bool, Field(description="Jain-friendly dishes only, for this search")] = False,
     max_price: Annotated[int | None, Field(description="Highest dish price in rupees. Defaults to the user's budget.",
