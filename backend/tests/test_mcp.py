@@ -97,3 +97,26 @@ def test_restrictions_can_only_get_stricter():
     refusal, profile = session(steps, diet="veg", allergens=["peanut"])
     assert "dairy" in refusal
     assert profile["diet"] == "veg" and profile["allergens"] == ["dairy", "peanut"]
+
+
+def test_second_yes_and_user_isolation_over_mcp():
+    async def steps(mcp):
+        await mcp.call_tool("add_to_cart", {"dish_id": "D0001", "quantity": 6})  # 2,058: above 2,000
+        confirmation = (await mcp.call_tool("preview_order", {})).structured_content["confirmation_id"]
+        early = error(await mcp.call_tool("place_order", {"confirmation_id": confirmation, "confirm_again": True}))
+        first = error(await mcp.call_tool("place_order", {"confirmation_id": confirmation}))
+
+        async with Client(f"{BASE}/mcp", auth=BearerAuth(token_for(budget=5000))) as stranger:
+            await stranger.call_tool("add_to_cart", {"dish_id": "D0001", "quantity": 6})
+            stolen = error(await stranger.call_tool(
+                "place_order", {"confirmation_id": confirmation, "confirm_again": True}))
+            their_cart = (await stranger.call_tool("view_cart", {})).structured_content
+
+        second = await mcp.call_tool("place_order", {"confirmation_id": confirmation, "confirm_again": True})
+        return early, first, stolen, their_cart, second.structured_content
+
+    early, first, stolen, their_cart, order = session(steps, budget=5000)
+    assert "SECOND_CONFIRMATION_NEEDED" in early  # confirm_again before being asked doesn't count
+    assert "SECOND_CONFIRMATION_NEEDED" in first
+    assert "INVALID_CONFIRMATION" in stolen and len(their_cart["items"]) == 1  # another user's id is unknown to them
+    assert order["status"] == "PLACED" and order["total"] == 2058
