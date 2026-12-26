@@ -54,3 +54,48 @@ def test_plain_yes(message):
                                      "nahi", "yesterday's order", "haan lekin mat karo", "hmm", "ok wait"])
 def test_not_a_plain_yes(message):
     assert not is_plain_yes(message)
+
+
+# --- Every real dish -----------------------------------------------------------
+import json  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from app.guardrails import dish_allergens  # noqa: E402
+
+DISHES = [SimpleNamespace(description="", **d)
+          for d in json.loads((Path(__file__).parents[2] / "data" / "raw" / "dishes.json").read_text())]
+DATASET_ALLERGENS = sorted({a for d in DISHES for a in d.allergens})
+
+
+def unsafe_by_labels(d, diet: str, allergen: str | None) -> bool:
+    """The dataset's own labels, read as plainly as possible. Independent of guardrails.py."""
+    if allergen and allergen in d.allergens:
+        return True
+    if diet in ("veg", "jain", "eggetarian") and d.veg_type == "nonveg":
+        return True
+    if diet in ("veg", "jain") and d.veg_type == "egg":
+        return True
+    return diet == "jain" and not d.jain_friendly
+
+
+@pytest.mark.parametrize("diet", ["veg", "jain", "eggetarian", "nonveg"])
+@pytest.mark.parametrize("allergen", [None, *DATASET_ALLERGENS])
+def test_no_real_dish_that_breaks_its_labels_gets_through(diet, allergen):
+    leaks = [d.id for d in DISHES
+             if unsafe_by_labels(d, diet, allergen) and blocked_reason(d, diet, [allergen] if allergen else []) is None]
+    assert leaks == []
+
+
+def test_synonyms_block_real_dishes():
+    lemon_rice = next(d for d in DISHES if d.id == "D0010")  # declares peanut
+    fish_fry = next(d for d in DISHES if d.name.startswith("Fish Fry"))  # declares nothing
+    prawn = next(d for d in DISHES if d.name.startswith("Prawn Curry"))
+    assert blocked_reason(lemon_rice, "veg", ["groundnut"])
+    assert blocked_reason(fish_fry, "nonveg", ["fish"]) and blocked_reason(fish_fry, "nonveg", ["seafood"])
+    assert blocked_reason(prawn, "nonveg", ["seafood"]) and blocked_reason(prawn, "nonveg", ["prawns"])
+
+
+def test_name_inference_adds_only_fish_to_the_real_labels():
+    """Over-blocking check: on dataset v1, the name adds an allergen only where the labels have no tag for it."""
+    extra = {a for d in DISHES for a in dish_allergens(d) - set(d.allergens)}
+    assert extra == {"fish"}
