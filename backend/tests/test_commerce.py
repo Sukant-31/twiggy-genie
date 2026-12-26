@@ -201,3 +201,20 @@ def test_menus_from_other_cities_can_be_viewed_not_ordered():
     assert menu["dishes"] and menu["dishes"][0]["delivery_eta_minutes"] is None
     assert mumbai.add("D0001").json()["code"] == "OUTSIDE_DELIVERY_AREA"
     assert mumbai.add("D9999").json()["code"] == "DISH_NOT_FOUND"
+
+
+def test_parallel_place_orders_with_one_id_make_one_order():
+    from concurrent.futures import ThreadPoolExecutor
+
+    me = user()
+    me.add("D0001")
+    confirmation = me("POST", "/orders/preview").json()["confirmation_id"]
+
+    def place(_):
+        with httpx.Client(base_url=BASE, headers={"Authorization": f"Bearer {me.token}"}) as http:
+            return http.post("/api/orders", json={"confirmation_id": confirmation}).status_code
+
+    with ThreadPoolExecutor(10) as pool:
+        codes = sorted(pool.map(place, range(10)))
+    assert codes.count(201) == 1 and len(me("GET", "/orders").json()["orders"]) == 1
+    assert set(codes) <= {201, 409}, codes  # every loser gets a clear refusal, never a 500
