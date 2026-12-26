@@ -41,6 +41,9 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(80), default="")
     address: Mapped[str] = mapped_column(String(300), default="")
     city: Mapped[str] = mapped_column(String(80))
+    # Where deliveries go. None means the city centre (the average position of the city's restaurants).
+    lat: Mapped[float | None]
+    lng: Mapped[float | None]
     diet: Mapped[str] = mapped_column(String(12))
     allergens: Mapped[list[str]] = mapped_column(JSON, default=list)
     budget: Mapped[int] = mapped_column(default=500)

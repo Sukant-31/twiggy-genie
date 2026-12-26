@@ -30,7 +30,7 @@ app = FastAPI(title="Twiggy Commerce API", version="1.0.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"],
                    expose_headers=["mcp-session-id", "mcp-protocol-version", "www-authenticate"])
 
-_STATUS = {"UNKNOWN_CITY": 422, "DISH_NOT_FOUND": 404, "RESTAURANT_NOT_FOUND": 404, "ORDER_NOT_FOUND": 404,
+_STATUS = {"UNKNOWN_CITY": 422, "BAD_LOCATION": 422, "DISH_NOT_FOUND": 404, "RESTAURANT_NOT_FOUND": 404, "ORDER_NOT_FOUND": 404,
            "NOT_IN_CART": 404, "BLOCKED_BY_PROFILE": 403}
 
 

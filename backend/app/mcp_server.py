@@ -180,8 +180,8 @@ def add_dietary_restrictions(
 
 
 def profile_out(user: User) -> schemas.Profile:
-    return schemas.Profile(name=user.name, email=user.email, address=user.address, city=user.city, diet=user.diet,
-                           allergens=user.allergens, budget=user.budget)
+    return schemas.Profile(name=user.name, email=user.email, address=user.address, city=user.city, lat=user.lat,
+                           lng=user.lng, diet=user.diet, allergens=user.allergens, budget=user.budget)
 
 
 # Stateless: any instance can serve any request, and a restart breaks no session.

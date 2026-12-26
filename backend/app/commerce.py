@@ -58,13 +58,37 @@ def resolve_city(city: str) -> str:
     return centre[0]
 
 
-def distance_km(user: User, restaurant: Restaurant) -> float:
-    """Straight-line distance from the user's city centre, scaled up to road distance."""
+MAX_KM_FROM_CENTRE = 25  # the dataset's restaurants are all within 13 km of their city's centre
+
+
+def _km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    """Straight-line (haversine) distance in km."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = math.sin((p2 - p1) / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lng2 - lng1) / 2) ** 2
+    return 2 * 6371 * math.asin(math.sqrt(a))
+
+
+def delivery_point(user: User) -> tuple[float, float]:
+    """The user's own location if set, else the centre of their city."""
+    if user.lat is not None and user.lng is not None:
+        return user.lat, user.lng
     _, lat, lng = city_centres()[_city_key(user.city)]
-    p1, p2 = math.radians(lat), math.radians(restaurant.lat)
-    a = (math.sin((p2 - p1) / 2) ** 2
-         + math.cos(p1) * math.cos(p2) * math.sin(math.radians(restaurant.lng - lng) / 2) ** 2)
-    return 2 * 6371 * math.asin(math.sqrt(a)) * settings.road_factor
+    return lat, lng
+
+
+def check_location(city: str, lat: float | None, lng: float | None) -> None:
+    """A delivery location must be given in full and lie in the chosen city."""
+    if (lat is None) != (lng is None):
+        raise CommerceError("BAD_LOCATION", "Give both lat and lng, or neither")
+    if lat is not None:
+        _, c_lat, c_lng = city_centres()[_city_key(city)]
+        if _km(lat, lng, c_lat, c_lng) > MAX_KM_FROM_CENTRE:
+            raise CommerceError("BAD_LOCATION", f"That location is more than {MAX_KM_FROM_CENTRE} km from {city}")
+
+
+def distance_km(user: User, restaurant: Restaurant) -> float:
+    """Straight-line distance from the user's delivery point, scaled up to road distance."""
+    return _km(*delivery_point(user), restaurant.lat, restaurant.lng) * settings.road_factor
 
 
 def travel_minutes(user: User, restaurant: Restaurant) -> int:
@@ -327,7 +351,7 @@ def update_cart_item(db: Session, user: User, dish_id: str, quantity: int) -> sc
 def _fingerprint(user: User, lines: list[CartItem]) -> str:
     """Changes whenever the items, quantities, prices or delivery address change."""
     parts = sorted(f"{line.dish_id}:{line.quantity}:{line.dish.price}" for line in lines)
-    return hashlib.sha256("|".join([user.city, user.address, *parts]).encode()).hexdigest()
+    return hashlib.sha256("|".join([user.city, user.address, f"{user.lat},{user.lng}", *parts]).encode()).hexdigest()
 
 
 def _limits_crossed(user: User, total: int) -> list[str]:
@@ -369,7 +393,8 @@ def place_order(db: Session, user: User, confirmation_id: str, confirm_again: bo
 
     lines = _lines(db, user)
     if not lines or _fingerprint(user, lines) != preview.cart_fingerprint:
-        raise CommerceError("CART_CHANGED", "The cart changed after the preview. Call preview_order and ask again.")
+        raise CommerceError("CART_CHANGED", "The cart or delivery location changed after the preview. "
+                            "Call preview_order and ask again.")
     for line in lines:  # the profile or the restaurant may have changed since the preview
         _check_can_order(user, line.dish)
 

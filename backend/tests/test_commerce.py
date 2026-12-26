@@ -166,3 +166,29 @@ def test_usual_is_learned_from_orders():
         me.add("D0001")
         me("POST", "/orders", confirmation_id=me("POST", "/orders/preview").json()["confirmation_id"])
     assert me("GET", "/suggestions").json()[0] == "My usual: Mysore Masala Dosa from Chaat Hub 1"
+
+
+def test_eta_starts_at_the_users_own_location():
+    # R001 is at 13.04221, 77.61355, about 8 km north of the Bengaluru centre.
+    far, near = user(), user()
+    me = {"diet": "nonveg", "allergens": [], "city": "Bengaluru", "budget": 500}
+    assert near("PUT", "/me", **me, lat=13.04, lng=77.613).json()["lat"] == 13.04
+    far_r001 = far("GET", "/restaurants/R001/menu").json()["restaurant"]
+    near_r001 = near("GET", "/restaurants/R001/menu").json()["restaurant"]
+    assert near_r001["distance_km"] < 1 < far_r001["distance_km"]
+    assert near_r001["travel_minutes"] < far_r001["travel_minutes"]
+
+
+def test_location_must_be_in_the_city_and_given_in_full():
+    me = user()
+    profile = {"diet": "nonveg", "allergens": [], "city": "Bengaluru", "budget": 500}
+    assert me("PUT", "/me", **profile, lat=19.07, lng=72.87).json()["code"] == "BAD_LOCATION"  # Mumbai
+    assert me("PUT", "/me", **profile, lat=12.97).json()["code"] == "BAD_LOCATION"
+
+
+def test_moving_voids_the_preview():
+    me = user()
+    me.add("D0001")
+    confirmation = me("POST", "/orders/preview").json()["confirmation_id"]
+    me("PUT", "/me", diet="nonveg", allergens=[], city="Bengaluru", budget=500, lat=13.0, lng=77.6)
+    assert me("POST", "/orders", confirmation_id=confirmation).json()["code"] == "CART_CHANGED"

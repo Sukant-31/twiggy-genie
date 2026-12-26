@@ -33,6 +33,9 @@ class ProfileIn(BaseModel):
     budget: int = Field(500, ge=1, le=100_000)
     address: str = Field("", max_length=300)
     name: str = Field("", max_length=80)
+    # Optional delivery point, e.g. from the browser's location. Without it, ETAs start at the city centre.
+    lat: float | None = Field(None, ge=-90, le=90)
+    lng: float | None = Field(None, ge=-180, le=180)
 
 
 class SignupIn(ProfileIn):
@@ -68,6 +71,8 @@ class PlaceIn(BaseModel):
 
 def _apply_profile(user: User, data: ProfileIn) -> User:
     user.city = commerce.resolve_city(data.city)
+    commerce.check_location(user.city, data.lat, data.lng)
+    user.lat, user.lng = data.lat, data.lng
     user.diet, user.budget = data.diet, data.budget
     user.allergens = sorted(guardrails.canonical_allergens(data.allergens))
     user.address, user.name = data.address.strip(), data.name.strip()

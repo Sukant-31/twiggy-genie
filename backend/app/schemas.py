@@ -13,6 +13,8 @@ class Profile(BaseModel):
     email: str | None
     address: str
     city: str
+    lat: float | None = Field(None, description="Delivery location; empty means the city centre")
+    lng: float | None = None
     diet: Diet
     allergens: list[str]
     budget: int
