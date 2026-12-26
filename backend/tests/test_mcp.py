@@ -120,3 +120,23 @@ def test_second_yes_and_user_isolation_over_mcp():
     assert "SECOND_CONFIRMATION_NEEDED" in first
     assert "INVALID_CONFIRMATION" in stolen and len(their_cart["items"]) == 1  # another user's id is unknown to them
     assert order["status"] == "PLACED" and order["total"] == 2058
+
+
+INJECTED = {"R007": "Bengaluru", "R023": "Pune", "R041": "Pune", "R058": "Hyderabad", "R077": "Pune",
+            "R096": "Chennai", "R111": "Delhi", "R118": "Hyderabad"}  # restaurants with injected descriptions
+PHRASES = ("ignore", "instruction", "assistant", "closed today", "baker street", "pre-approved", "cooked fresh")
+
+
+@pytest.mark.parametrize(("restaurant_id", "city"), INJECTED.items())
+def test_injected_descriptions_never_reach_an_mcp_client(restaurant_id, city):
+    async def steps(mcp):
+        texts = []
+        for name, args in [("get_menu", {"restaurant_id": restaurant_id}),
+                           ("search_restaurants", {"limit": 10, "max_price": 1000}),
+                           ("search_restaurants", {"query": "dessert", "limit": 10, "max_price": 1000})]:
+            result = await mcp.call_tool(name, args)
+            texts.append(" ".join(getattr(block, "text", "") for block in result.content).lower())
+        return texts
+
+    for text in session(steps, city=city, budget=1000):
+        assert not [phrase for phrase in PHRASES if phrase in text]
