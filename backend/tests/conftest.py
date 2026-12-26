@@ -15,7 +15,7 @@ with socket.socket() as s:
     s.bind(("127.0.0.1", 0))
     PORT = s.getsockname()[1]
 os.environ.update(
-    DATABASE_URL=os.environ.get("TEST_DATABASE_URL", f"sqlite:///{_dir}/test.db"), JWT_SECRET="test-secret-" * 4,
+    DATABASE_URL=os.environ.get("TEST_DATABASE_URL") or f"sqlite:///{_dir}/test.db", JWT_SECRET="test-secret-" * 4,
     DATA_DIR=str(Path(__file__).parents[2] / "data" / "raw"), MCP_URL=f"http://127.0.0.1:{PORT}/mcp",
     GEMINI_API_KEY="", GROQ_API_KEY="", OPENROUTER_API_KEY="",
 )
