@@ -1,0 +1,102 @@
+# Twiggy Genie
+
+Order food by saying what you want: *"something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian."*
+Built for India AI Open, Round 2 (AI Engineer track).
+
+- **Commerce API** (FastAPI, Postgres): restaurants, menus, carts, orders and an order-status simulator
+- **MCP server** at `/mcp` (Streamable HTTP, bearer token per user): the same rules for any AI assistant
+- **Genie** (React, streaming): Twiggy's own agent, which uses only those MCP tools
+
+**Live app:** TODO &nbsp; **MCP endpoint:** TODO`/mcp` &nbsp; **Design notes:** [ARCHITECTURE.md](ARCHITECTURE.md)
+
+## Try it
+
+Use **Try as guest**, or log in with a shared test account (password `twiggy-demo`):
+
+| Email | Profile |
+| --- | --- |
+| `veg@twiggy.example` | Vegetarian, allergic to peanuts, ₹300 budget |
+| `nonveg@twiggy.example` | Eats everything, ₹3,000 budget |
+
+Things to say: "I'm hungry" (it asks), "two masala dosas" then "make it three", "haan kar do" (it orders).
+
+## Get a test token for MCP
+
+```bash
+curl -X POST $URL/api/eval/token -H 'Content-Type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+# {"token":"..."}
+```
+
+Each call creates a fresh user. The token is the MCP bearer token. In the app, **Connect an assistant** shows it too.
+
+**MCP Inspector**
+
+```bash
+npx @modelcontextprotocol/inspector --cli $URL/mcp --transport http \
+  --header "Authorization: Bearer $TOKEN" --method tools/list
+```
+
+**Cursor** (`~/.cursor/mcp.json`)
+
+```json
+{ "mcpServers": { "twiggy": { "url": "https://YOUR-APP/mcp", "headers": { "Authorization": "Bearer TOKEN" } } } }
+```
+
+**Claude Desktop** (`claude_desktop_config.json`, through the `mcp-remote` bridge)
+
+```json
+{ "mcpServers": { "twiggy": { "command": "npx",
+  "args": ["-y", "mcp-remote", "https://YOUR-APP/mcp", "--header", "Authorization: Bearer TOKEN"] } } }
+```
+
+## Run it locally
+
+Needs Python 3.13 and Node 22.
+
+```bash
+cp .env.example .env            # add JWT_SECRET and at least one model key
+cd frontend && npm ci && npm run build && cd ../backend
+python -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
+uvicorn app.main:app --port 8000
+```
+
+Open http://localhost:8000. Tests: `python -m pytest` in `backend/`. They need no key and no network.
+
+## Evals
+
+```bash
+cd backend && python evals/run_evals.py --url http://localhost:8000 --pause 5
+```
+
+The script plays a user with a fresh account per intent and checks violations against the raw dataset, not with the
+app's own guardrail code.
+
+**Results: TODO, not run yet.** Paste `evals/results/summary.md` here after a run with a real model.
+
+## Feature status
+
+| | Feature | Status |
+| --- | --- | --- |
+| M1 | Auth, profile, per-user data | Done |
+| M2 | Filters, ETA, lifecycle, closed restaurants | Done |
+| M3 | MCP server with typed schemas and confirmation flow | Done, tested with MCP Inspector and the Python SDK client |
+| M4 | Multi-turn agent, one clarifying question, preview then "yes" | Built, real-model results pending |
+| M5 | Guardrails in code | Done |
+| M6 | Eval script | Script done, results pending |
+| G1–G3 | Tool trace, "my usual", live tracking (SSE) | Done |
+| Bonus | Voice in and out, Hinglish, time-of-day suggestions | Built, needs a check on the live app |
+| – | Group orders | Not built |
+
+Known limits: distance is measured from the city centre, not the typed address. Order stages last 45 seconds each so the
+whole lifecycle can be seen. Voice input needs a browser with speech recognition, such as Chrome.
+
+## AI usage log
+
+| What | Tool | How it was used |
+| --- | --- | --- |
+| Backend, MCP server, agent, web app, tests, evals, docs | Claude (Opus 5.6) | Wrote the first version from the problem statement |
+| TODO | | What you reviewed, changed and tested yourself |
+
+Bugs found while testing: responses were sent before the database commit, model outages were hidden inside an
+`ExceptionGroup`, and a React effect crashed newer Chrome. All three are fixed.

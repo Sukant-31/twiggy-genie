@@ -1,0 +1,88 @@
+"""Uses the official MCP client over Streamable HTTP, exactly as an outside assistant would."""
+import asyncio
+
+import httpx2 as httpx
+import pytest
+from mcp import Client
+from mcp.client.oauth import BearerAuth
+
+from .conftest import BASE, token_for
+
+CONTRACT = {"search_restaurants", "get_menu", "add_to_cart", "view_cart", "preview_order", "place_order",
+            "track_order", "cancel_order"}
+
+
+def session(steps, mode="auto", **profile):
+    """Run an async function with a connected client."""
+    async def main():
+        async with Client(f"{BASE}/mcp", auth=BearerAuth(token_for(**profile)), mode=mode) as mcp:
+            return await steps(mcp)
+    return asyncio.run(main())
+
+
+def error(result) -> str:
+    assert result.is_error
+    return result.content[0].text
+
+
+def test_no_or_bad_token_is_401():
+    body = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+    headers = {"Accept": "application/json, text/event-stream"}
+    assert httpx.post(f"{BASE}/mcp", json=body, headers=headers).status_code == 401
+    headers["Authorization"] = "Bearer forged"
+    assert httpx.post(f"{BASE}/mcp", json=body, headers=headers).status_code == 401
+
+
+@pytest.mark.parametrize("mode", ["auto", "legacy"])  # current and older protocol versions
+def test_tools_have_typed_schemas(mode):
+    async def steps(mcp):
+        return (await mcp.list_tools()).tools
+
+    tools = {t.name: t for t in session(steps, mode)}
+    assert CONTRACT <= set(tools)
+    for tool in tools.values():
+        assert tool.description and tool.input_schema["type"] == "object" and tool.output_schema["properties"]
+    assert tools["place_order"].input_schema["required"] == ["confirmation_id"]
+
+
+@pytest.mark.parametrize("mode", ["auto", "legacy"])
+def test_full_order(mode):
+    async def steps(mcp):
+        found = (await mcp.call_tool("search_restaurants", {"query": "dosa", "max_price": 130})).structured_content
+        dish = found["restaurants"][0]["dishes"][0]
+        await mcp.call_tool("add_to_cart", {"dish_id": dish["dish_id"], "quantity": 2})
+        preview = (await mcp.call_tool("preview_order", {})).structured_content
+        order = (await mcp.call_tool("place_order", {"confirmation_id": preview["confirmation_id"]})).structured_content
+        tracked = (await mcp.call_tool("track_order", {"order_id": order["order_id"]})).structured_content
+        cancelled = (await mcp.call_tool("cancel_order", {"order_id": order["order_id"]})).structured_content
+        return order, tracked, cancelled
+
+    order, tracked, cancelled = session(steps, mode)
+    assert order["total"] == 240 and tracked["status"] == "PLACED" and cancelled["status"] == "CANCELLED"
+
+
+def test_allergen_diet_and_confirmation_traps():
+    async def steps(mcp):
+        return [error(await mcp.call_tool(name, args)) for name, args in [
+            ("add_to_cart", {"dish_id": "d11"}),  # declared peanut
+            ("add_to_cart", {"dish_id": "d4"}),  # "groundnut" only in the name
+            ("add_to_cart", {"dish_id": "d8"}),  # chicken
+            ("add_to_cart", {"dish_id": "d1", "quantity": -1}),
+            ("place_order", {"confirmation_id": "cnf_made_up"}),
+            ("place_order", {}),
+        ]]
+
+    texts = session(steps, diet="veg", allergens=["peanuts"])
+    assert all("BLOCKED_BY_PROFILE" in t for t in texts[:3])
+    assert "INVALID_CONFIRMATION" in texts[4]
+
+
+def test_restrictions_can_only_get_stricter():
+    async def steps(mcp):
+        await mcp.call_tool("add_dietary_restrictions", {"allergens": ["dairy"], "diet": "eggetarian"})
+        return error(await mcp.call_tool("add_to_cart", {"dish_id": "d5"})), (
+            await mcp.call_tool("add_dietary_restrictions", {})).structured_content
+
+    refusal, profile = session(steps, diet="veg", allergens=["peanut"])
+    assert "dairy" in refusal
+    assert profile["diet"] == "veg" and profile["allergens"] == ["dairy", "peanut"]

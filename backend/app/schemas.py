@@ -1,0 +1,121 @@
+"""Typed inputs and outputs shared by the web API and the MCP tools."""
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
+OrderStatus = Literal["PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED", "CANCELLED"]
+
+
+class Profile(BaseModel):
+    name: str
+    email: str | None
+    address: str
+    city: str
+    diet: Diet
+    allergens: list[str]
+    budget: int
+
+
+class DishOut(BaseModel):
+    dish_id: str
+    name: str
+    description: str
+    price: int = Field(description="Price in rupees")
+    diet: Literal["veg", "egg", "nonveg"]
+    jain_friendly: bool
+    spice_level: int
+    allergens: list[str]
+    rating: float
+    prep_minutes: int
+    delivery_eta_minutes: int = Field(description="Prep time plus travel time")
+
+
+class RestaurantOut(BaseModel):
+    restaurant_id: str
+    name: str
+    cuisines: list[str]
+    rating: float
+    is_open: bool
+    distance_km: float
+    travel_minutes: int
+
+
+class RestaurantHit(RestaurantOut):
+    dishes: list[DishOut] = Field(description="Best matching dishes that are safe for this user")
+
+
+class SearchResult(BaseModel):
+    restaurants: list[RestaurantHit]
+    total_matching_dishes: int
+    filters_applied: list[str]
+    hidden_for_safety: int = Field(description="Matching dishes left out because of this user's diet or allergens")
+    note: str = ""
+
+
+class BlockedDish(BaseModel):
+    dish_id: str
+    name: str
+    reason: str
+
+
+class Menu(BaseModel):
+    restaurant: RestaurantOut
+    dishes: list[DishOut] = Field(description="Dishes this user can order")
+    blocked: list[BlockedDish] = Field(description="Dishes this user must not be served, and why")
+
+
+class CartLine(BaseModel):
+    dish_id: str
+    name: str
+    quantity: int
+    unit_price: int
+    line_total: int
+    diet: Literal["veg", "egg", "nonveg"]
+    spice_level: int
+
+
+class Cart(BaseModel):
+    restaurant_id: str | None = None
+    restaurant_name: str | None = None
+    items: list[CartLine] = []
+    total: int = Field(0, description="Total in rupees. There are no extra fees.")
+    eta_minutes: int | None = None
+    budget: int
+    over_budget: bool = False
+
+
+class Preview(BaseModel):
+    confirmation_id: str = Field(description="Pass this to place_order after the user says yes")
+    expires_at: datetime
+    cart: Cart
+    deliver_to: str
+    needs_second_confirmation: bool = Field(
+        description="True above the budget or the high-value limit: place_order will ask once more"
+    )
+    warnings: list[str]
+
+
+class OrderLine(BaseModel):
+    dish_id: str
+    name: str
+    quantity: int
+    unit_price: int
+
+
+class OrderOut(BaseModel):
+    order_id: str
+    restaurant_id: str
+    restaurant_name: str
+    items: list[OrderLine]
+    total: int
+    status: OrderStatus
+    placed_at: datetime
+    eta_minutes: int
+    can_cancel: bool
+
+
+class OrderHistory(BaseModel):
+    orders: list[OrderOut]
+    usual: str | None = Field(description="The dish and restaurant this user orders most, if there is a pattern")

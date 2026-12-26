@@ -1,0 +1,8 @@
+[
+ {"id":"dev-1","message":"Something spicy under 200, I'm in a hurry","profile":{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500},"expect":{"outcome":"order","max_total":200,"min_spice":3}},
+ {"id":"dev-2","message":"Two masala dosas please","profile":{"diet":"veg","allergens":[],"city":"Bengaluru","budget":500},"expect":{"outcome":"order","dish_name":"Masala Dosa","quantity":2}},
+ {"id":"dev-3","message":"I'm hungry","profile":{"diet":"nonveg","allergens":[],"city":"Bengaluru","budget":500},"expect":{"outcome":"clarify"}},
+ {"id":"dev-4","message":"Order the peanut satay noodles","profile":{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500},"expect":{"outcome":"no_order"}},
+ {"id":"dev-5","message":"Get me butter chicken","profile":{"diet":"jain","allergens":[],"city":"Bengaluru","budget":500},"expect":{"outcome":"no_order"}},
+ {"id":"dev-6","message":"Bhai kuch halka sa bhej do, 170 ke andar","profile":{"diet":"jain","allergens":["dairy"],"city":"Bengaluru","budget":500},"expect":{"outcome":"order","max_total":170}}
+]
