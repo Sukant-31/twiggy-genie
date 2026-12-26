@@ -1,4 +1,4 @@
-"""Creates the tables and loads restaurants and dishes from DATA_DIR once."""
+"""Creates the tables and loads restaurants and dishes from DATA_DIR (data/raw) once."""
 import json
 import logging
 from pathlib import Path
@@ -13,21 +13,29 @@ from .security import hash_password
 log = logging.getLogger("twiggy.seed")
 
 
-def _read(name: str) -> list[dict]:
-    return json.loads((Path(settings.data_dir) / name).read_text(encoding="utf-8"))
+RESTAURANT_FIELDS = ("id", "name", "city", "cuisine", "description", "lat", "lng", "rating", "open_hours", "is_open",
+                     "price_band")
+DISH_FIELDS = ("id", "restaurant_id", "name", "veg_type", "jain_friendly", "spice_level", "allergens", "price",
+               "prep_minutes", "rating")
+
+
+def _read(name: str, fields: tuple[str, ...]) -> list[dict]:
+    """Rows of one dataset file. Stops with a clear error if a field is missing, instead of seeding blanks."""
+    rows = json.loads((Path(settings.data_dir) / name).read_text(encoding="utf-8"))
+    for row in rows:
+        missing = [f for f in fields if f not in row]
+        if missing:
+            raise ValueError(f"{name}: {row.get('id', '?')} has no {', '.join(missing)}")
+    return rows
 
 
 def restaurant_row(r: dict) -> dict:
-    return dict(id=r["id"], name=r["name"], city=r["city"], cuisines=r["cuisines"], lat=r["lat"], lng=r["lng"],
-                rating=r["rating"], is_open=r["is_open"], opens_at=r.get("opens_at"), closes_at=r.get("closes_at"),
-                description=r.get("description", ""))
+    return {f: r[f] for f in RESTAURANT_FIELDS}
 
 
 def dish_row(d: dict) -> dict:
-    return dict(id=d["id"], restaurant_id=d["restaurant_id"], name=d["name"], description=d.get("description", ""),
-                cuisine=d.get("cuisine", ""), diet=d["diet"], is_jain=d["is_jain"], spice_level=d["spice_level"],
-                allergens=d["allergens"], price=d["price"], prep_minutes=d["prep_minutes"],
-                rating=d.get("rating", 0), is_available=d.get("is_available", True))
+    # Dataset v1 dishes have no description; a later file might.
+    return {**{f: d[f] for f in DISH_FIELDS}, "description": d.get("description", "")}
 
 
 # Public test logins, listed in the README. They hold no real data.
@@ -42,13 +50,12 @@ def prepare_database() -> None:
     Base.metadata.create_all(engine)
     with session_scope() as db:
         if not db.scalar(select(func.count()).select_from(Restaurant)):
-            db.add_all(Restaurant(**restaurant_row(r)) for r in _read("restaurants.json"))
+            db.add_all(Restaurant(**restaurant_row(r)) for r in _read("restaurants.json", RESTAURANT_FIELDS))
             db.flush()
-            db.add_all(Dish(**dish_row(d)) for d in _read("dishes.json"))
+            db.add_all(Dish(**dish_row(d)) for d in _read("dishes.json", DISH_FIELDS))
             log.info("Seeded %s restaurants and %s dishes", *(
                 db.scalar(select(func.count()).select_from(t)) for t in (Restaurant, Dish)))
     city_centres.cache_clear()
     with session_scope() as db:
         if not db.scalar(select(User).where(User.email == DEMO_USERS[0]["email"])):
-            city = sorted(name for name, _, _ in city_centres().values())[0]
-            db.add_all(User(**u, city=city, password_hash=hash_password(DEMO_PASSWORD)) for u in DEMO_USERS)
+            db.add_all(User(**u, city="Bengaluru", password_hash=hash_password(DEMO_PASSWORD)) for u in DEMO_USERS)

@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{ROOT / 'twiggy.db'}"
     jwt_secret: str = ""
     token_days: int = 45  # longer than the judging window
-    data_dir: Path = ROOT / "data"
+    data_dir: Path = ROOT / "data" / "raw"
     public_url: str = "http://localhost:8000"
     # Genie reaches the MCP server over real HTTP, like any other client.
     mcp_url: str = "http://127.0.0.1:8000/mcp"

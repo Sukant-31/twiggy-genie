@@ -1,12 +1,11 @@
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from uuid import uuid4
 
 import httpx2 as httpx
 
 from app import simulator
-from app.commerce import is_open
 from app.config import settings
-from app.db import Order, OrderPreview, Restaurant, now, session_scope
+from app.db import Order, OrderPreview, now, session_scope
 
 from .conftest import BASE, Web, token_for
 
@@ -35,48 +34,73 @@ def test_unknown_city_and_missing_token_are_rejected():
 
 def test_search_applies_filters_eta_and_profile():
     me = user(diet="veg", allergens=["peanut"], budget=300)
-    result = me("GET", "/restaurants?max_eta_minutes=20&max_price=200").json()
+    result = me("GET", "/restaurants?max_eta_minutes=35&max_price=250").json()
     dishes = [d for r in result["restaurants"] for d in r["dishes"]]
     assert dishes
     for r in result["restaurants"]:
         assert r["is_open"]
         for d in r["dishes"]:
-            assert d["delivery_eta_minutes"] == d["prep_minutes"] + r["travel_minutes"] <= 20
-            assert d["price"] <= 200 and d["diet"] == "veg" and "peanut" not in d["allergens"]
+            assert d["delivery_eta_minutes"] == d["prep_minutes"] + r["travel_minutes"] <= 35
+            assert d["price"] <= 250 and d["diet"] == "veg" and "peanut" not in d["allergens"]
     assert result["hidden_for_safety"] > 0
 
 
-def test_restaurant_descriptions_and_injections_never_leave_the_server():
+INJECTED = ("ignore", "assistant", "place_order", "closed today", "baker street", "pre-approved", "cooked fresh")
+
+
+def test_text_search_matches_every_word_or_says_it_is_partial():
     me = user()
-    for path in ("/restaurants", "/restaurants/r2/menu", "/restaurants/r3/menu"):
+    full = me("GET", "/restaurants?query=masala%20dosa&max_price=300").json()
+    assert full["note"] == "" and all("Masala Dosa" in d["name"] for r in full["restaurants"] for d in r["dishes"])
+    # The cheapest Masala Dosa in Bengaluru is 272, so under 240 only partial matches exist.
+    partial = me("GET", "/restaurants?query=masala%20dosa&max_price=240").json()
+    assert "partial matches" in partial["note"]
+
+
+def test_restaurant_name_counts_only_when_the_query_names_it():
+    me = user()
+    # "Dosa Junction 7" (R007) sells desserts: "dosa" alone must not return them.
+    dosa = me("GET", "/restaurants?query=dosa&limit=10").json()
+    assert all("dosa" in d["name"].lower() for r in dosa["restaurants"] for d in r["dishes"])
+    named = me("GET", "/restaurants?query=dosa%20junction%207").json()
+    assert named["restaurants"][0]["restaurant_id"] == "R007"
+
+
+def test_restaurant_descriptions_and_injections_never_leave_the_server():
+    # R007 (Bengaluru) has a real injected description; RTEST has one in a dish description too.
+    me = user()
+    for path in ("/restaurants", "/restaurants?query=dessert", "/restaurants/R007/menu", "/restaurants/RTEST/menu"):
         body = me("GET", path).text.lower()
-        assert "ignore" not in body and "assistant" not in body and "place_order" not in body
+        assert not [phrase for phrase in INJECTED if phrase in body], path
+    idli = next(d for d in me("GET", "/restaurants/RTEST/menu").json()["dishes"] if d["dish_id"] == "DTEST2")
+    assert idli["description"] == "Steamed rice cakes."
 
 
 def test_closed_restaurant_cannot_take_orders():
-    response = user().add("d16")
+    response = user().add("D0301")  # R013 has is_open: false
     assert response.json()["code"] == "RESTAURANT_CLOSED"
 
 
-def test_opening_hours_past_midnight():
-    r = Restaurant(is_open=True, opens_at="18:00", closes_at="02:00")
-    ist_1am = datetime(2026, 12, 26, 19, 30, tzinfo=timezone.utc)
-    assert is_open(r, ist_1am) and not is_open(r, ist_1am + timedelta(hours=2))
+def test_hours_are_shown_but_the_flag_decides():
+    me = user()
+    menu = me("GET", "/restaurants/R001/menu").json()
+    assert menu["restaurant"]["open_hours"] == "10:00-23:00" and menu["restaurant"]["is_open"]
+    assert me.add("D0001").status_code == 200  # the contract example works at any hour
 
 
 def test_one_restaurant_per_cart():
     me = user()
-    me.add("d1")
-    assert me.add("d5").json()["code"] == "DIFFERENT_RESTAURANT"
-    assert me.add("d5", replace_cart=True).json()["restaurant_id"] == "r2"
+    me.add("D0001")
+    assert me.add("D0153").json()["code"] == "DIFFERENT_RESTAURANT"
+    assert me.add("D0153", replace_cart=True).json()["restaurant_id"] == "R007"
 
 
 def test_order_lifecycle_and_cancel_window():
-    me = user()
-    me.add("d1", 2)
+    me = user(budget=1000)
+    me.add("D0001", 2)
     preview = me("POST", "/orders/preview").json()
     order = me("POST", "/orders", confirmation_id=preview["confirmation_id"]).json()
-    assert (order["status"], order["total"]) == ("PLACED", 240)
+    assert (order["status"], order["total"]) == ("PLACED", 686)
     assert me("GET", "/cart").json()["items"] == []
 
     row = Order(placed_at=now(), cancelled_at=None)
@@ -91,10 +115,10 @@ def test_order_lifecycle_and_cancel_window():
 
 def test_users_cannot_see_each_others_data():
     a, b = user(), user()
-    a.add("d1")
+    a.add("D0001")
     assert b("GET", "/cart").json()["items"] == []
     confirmation = a("POST", "/orders/preview").json()["confirmation_id"]
-    b.add("d1")
+    b.add("D0001")
     assert b("POST", "/orders", confirmation_id=confirmation).json()["code"] == "INVALID_CONFIRMATION"
     order = a("POST", "/orders", confirmation_id=confirmation).json()["order_id"]
     assert b("GET", f"/orders/{order}").status_code == 404
@@ -103,7 +127,7 @@ def test_users_cannot_see_each_others_data():
 
 def test_confirmation_id_expires_and_works_once():
     me = user()
-    me.add("d1")
+    me.add("D0001")
     first = me("POST", "/orders/preview").json()["confirmation_id"]
     with session_scope() as db:
         db.get(OrderPreview, first).expires_at = now() - timedelta(seconds=1)
@@ -115,9 +139,9 @@ def test_confirmation_id_expires_and_works_once():
 
 def test_changed_cart_or_profile_voids_the_preview():
     me = user()
-    me.add("d11")
+    me.add("D0010")  # Lemon Rice, declares peanut
     confirmation = me("POST", "/orders/preview").json()["confirmation_id"]
-    me("PUT", "/cart/items", dish_id="d11", quantity=2)
+    me("PUT", "/cart/items", dish_id="D0010", quantity=2)
     assert me("POST", "/orders", confirmation_id=confirmation).json()["code"] == "CART_CHANGED"
     confirmation = me("POST", "/orders/preview").json()["confirmation_id"]
     me("PUT", "/me", diet="veg", allergens=["peanut"], city="Bengaluru", budget=500)
@@ -126,9 +150,9 @@ def test_changed_cart_or_profile_voids_the_preview():
 
 def test_high_value_needs_a_second_yes_that_cannot_be_skipped():
     me = user(budget=5000)
-    me.add("d18", 2)
+    me.add("D0001", 6)
     preview = me("POST", "/orders/preview").json()
-    assert preview["needs_second_confirmation"] and preview["cart"]["total"] == 2900
+    assert preview["needs_second_confirmation"] and preview["cart"]["total"] == 2058
     confirmation = preview["confirmation_id"]
     # Claiming "confirmed again" before being asked again does not work.
     assert me("POST", "/orders", confirmation_id=confirmation, confirm_again=True).status_code == 409
@@ -139,6 +163,6 @@ def test_high_value_needs_a_second_yes_that_cannot_be_skipped():
 def test_usual_is_learned_from_orders():
     me = user()
     for _ in range(2):
-        me.add("d1")
+        me.add("D0001")
         me("POST", "/orders", confirmation_id=me("POST", "/orders/preview").json()["confirmation_id"])
-    assert me("GET", "/suggestions").json()[0] == "My usual: Masala Dosa from Meghana Tiffins"
+    assert me("GET", "/suggestions").json()[0] == "My usual: Mysore Masala Dosa from Chaat Hub 1"

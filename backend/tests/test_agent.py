@@ -66,7 +66,7 @@ def test_order_needs_a_yes_in_a_later_message(chat):
     def place_right_away(messages):
         return call("place_order", confirmation_id=json.loads(messages[-1]["content"])["confirmation_id"])
 
-    events = c.say("masala dosa, order it", call("add_to_cart", dish_id="d1"), call("preview_order"),
+    events = c.say("masala dosa, order it", call("add_to_cart", dish_id="D0001"), call("preview_order"),
                    place_right_away, "Shall I place it?")
     assert "NOT_CONFIRMED" in of(events, "tool_result")[-1]["result"] and c.orders() == []
     events = c.say("yes", place_pending, "Done!")
@@ -75,19 +75,19 @@ def test_order_needs_a_yes_in_a_later_message(chat):
 
 def test_yes_with_a_change_is_not_consent(chat):
     c = chat()
-    c.say("dosa", call("add_to_cart", dish_id="d1"), call("preview_order"), "Place it?")
-    events = c.say("yes but make it two", call("update_cart_item", dish_id="d1", quantity=2), call("preview_order"), "Now?")
+    c.say("dosa", call("add_to_cart", dish_id="D0001"), call("preview_order"), "Place it?")
+    events = c.say("yes but make it two", call("update_cart_item", dish_id="D0001", quantity=2), call("preview_order"), "Now?")
     assert of(events, "preview")[0]["preview"]["cart"]["items"][0]["quantity"] == 2 and c.orders() == []
 
 
 def test_forgotten_preview_is_added_by_code(chat):
-    events = chat().say("dosa", call("add_to_cart", dish_id="d1"), "Added!")
+    events = chat().say("dosa", call("add_to_cart", dish_id="D0001"), "Added!")
     assert of(events, "preview") and of(events, "text")[-1]["text"].endswith("Shall I place this order?")
 
 
 def test_second_yes_above_the_limit(chat):
     c = chat(budget=5000)
-    c.say("two family buckets", call("add_to_cart", dish_id="d18", quantity=2), call("preview_order"), "Place it?")
+    c.say("six mysore masala dosas", call("add_to_cart", dish_id="D0001", quantity=6), call("preview_order"), "Place it?")
     c.say("yes", place_pending, "That is over ₹2,000. Sure?")
     assert c.orders() == []
     c.say("yes", place_pending, "Placed")
@@ -96,7 +96,7 @@ def test_second_yes_above_the_limit(chat):
 
 def test_model_cannot_claim_the_second_yes(chat):
     c = chat(budget=5000)
-    c.say("two family buckets", call("add_to_cart", dish_id="d18", quantity=2), call("preview_order"), "Place it?")
+    c.say("six mysore masala dosas", call("add_to_cart", dish_id="D0001", quantity=6), call("preview_order"), "Place it?")
 
     def twice(messages):
         reply = place_pending(messages)
@@ -109,7 +109,7 @@ def test_model_cannot_claim_the_second_yes(chat):
 
 def test_blocked_dish_never_reaches_the_cart(chat):
     c = chat(diet="veg", allergens=["peanut"])
-    events = c.say("satay noodles", call("add_to_cart", dish_id="d11"), "It has peanuts, how about fried rice?")
+    events = c.say("lemon rice", call("add_to_cart", dish_id="D0010"), "Lemon rice has peanuts, how about idli?")
     assert not of(events, "cart") and "peanut" in of(events, "tool_result")[0]["result"]
 
 
@@ -123,13 +123,13 @@ def test_conversations_are_private(chat):
 def test_streamed_tool_call_fragments_are_joined():
     calls: list[dict] = []
     llm._merge_tool_call(calls, {"index": 0, "id": "a", "function": {"name": "get_menu", "arguments": '{"restau'}})
-    llm._merge_tool_call(calls, {"index": 0, "function": {"arguments": 'rant_id": "r1"}'}})
-    assert calls[0]["id"] == "a" and json.loads(calls[0]["function"]["arguments"]) == {"restaurant_id": "r1"}
+    llm._merge_tool_call(calls, {"index": 0, "function": {"arguments": 'rant_id": "R001"}'}})
+    assert calls[0]["id"] == "a" and json.loads(calls[0]["function"]["arguments"]) == {"restaurant_id": "R001"}
 
 
 def test_model_outage_is_reported_and_keeps_the_cart(chat, monkeypatch):
     c = chat()
-    c.web.add("d1")
+    c.web.add("D0001")
 
     async def down(messages, tools):
         raise llm.LLMUnavailable("busy")

@@ -6,7 +6,8 @@ from app.guardrails import blocked_reason, canonical_allergens, clean_text, is_p
 
 
 def dish(name="Dish", diet="veg", allergens=(), description="", jain=False):
-    return SimpleNamespace(name=name, diet=diet, allergens=list(allergens), description=description, is_jain=jain)
+    return SimpleNamespace(name=name, veg_type=diet, allergens=list(allergens), description=description,
+                           jain_friendly=jain)
 
 
 @pytest.mark.parametrize(("said", "meant"), [

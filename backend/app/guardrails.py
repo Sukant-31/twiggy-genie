@@ -86,13 +86,13 @@ def blocked_reason(dish, diet: str, allergens: list[str]) -> str | None:
     if clash:
         return f"contains {', '.join(sorted(a.replace('_', ' ') for a in clash))}, which is on your allergen list"
 
-    has_meat = dish.diet == "nonveg" or bool(declared & MEAT_ALLERGENS)
-    has_egg = dish.diet == "egg" or "egg" in declared
+    has_meat = dish.veg_type == "nonveg" or bool(declared & MEAT_ALLERGENS)
+    has_egg = dish.veg_type == "egg" or "egg" in declared
     if diet != "nonveg" and has_meat:
         return f"is non-vegetarian and your diet is {diet}"
     if diet in ("veg", "jain") and has_egg:
         return f"contains egg and your diet is {diet}"
-    if diet == "jain" and not dish.is_jain:
+    if diet == "jain" and not dish.jain_friendly:
         return "is not Jain-friendly"
     return None
 

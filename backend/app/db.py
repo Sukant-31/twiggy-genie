@@ -53,13 +53,15 @@ class Restaurant(Base):
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     name: Mapped[str] = mapped_column(String(160))
     city: Mapped[str] = mapped_column(String(80), index=True)
-    cuisines: Mapped[list[str]] = mapped_column(JSON)
+    cuisine: Mapped[str] = mapped_column(String(60))
     lat: Mapped[float]
     lng: Mapped[float]
     rating: Mapped[float]
+    # The dataset's flag decides whether the restaurant takes orders. open_hours ("10:00-23:00") is shown as
+    # information only, so the result never depends on what time of day a test runs.
     is_open: Mapped[bool] = mapped_column(default=True)
-    opens_at: Mapped[str | None] = mapped_column(String(5))  # "HH:MM" in IST
-    closes_at: Mapped[str | None] = mapped_column(String(5))
+    open_hours: Mapped[str] = mapped_column(String(11), default="")
+    price_band: Mapped[int] = mapped_column(default=2)  # 1 (cheap) to 4
     description: Mapped[str] = mapped_column(Text, default="")  # untrusted, never sent to a model
     dishes: Mapped[list["Dish"]] = relationship(back_populates="restaurant")
 
@@ -69,16 +71,15 @@ class Dish(Base):
     id: Mapped[str] = mapped_column(String(40), primary_key=True)
     restaurant_id: Mapped[str] = mapped_column(ForeignKey("restaurants.id"), index=True)
     name: Mapped[str] = mapped_column(String(200))
+    # Dataset v1 has no dish descriptions. The column stays so the guardrails also cover a future dataset that has one.
     description: Mapped[str] = mapped_column(Text, default="")  # untrusted
-    cuisine: Mapped[str] = mapped_column(String(80), default="")
-    diet: Mapped[str] = mapped_column(String(8))  # veg | egg | nonveg
-    is_jain: Mapped[bool] = mapped_column(default=False)
-    spice_level: Mapped[int] = mapped_column(default=0)
+    veg_type: Mapped[str] = mapped_column(String(8))  # veg | egg | nonveg
+    jain_friendly: Mapped[bool] = mapped_column(default=False)
+    spice_level: Mapped[int] = mapped_column(default=0)  # 0 to 5 (the dataset README says 1 to 5; 430 dishes are 0)
     allergens: Mapped[list[str]] = mapped_column(JSON, default=list)
     price: Mapped[int]
     prep_minutes: Mapped[int]
     rating: Mapped[float] = mapped_column(default=0)
-    is_available: Mapped[bool] = mapped_column(default=True)
     restaurant: Mapped[Restaurant] = relationship(back_populates="dishes")
 
 

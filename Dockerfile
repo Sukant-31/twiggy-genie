@@ -14,6 +14,6 @@ COPY data/ /srv/data/
 COPY --from=web /web/dist /srv/frontend/dist
 RUN useradd --system app
 USER app
-ENV PORT=8000 DATA_DIR=/srv/data
+ENV PORT=8000 DATA_DIR=/srv/data/raw
 # One worker: the rate limiter lives in memory.
 CMD ["sh", "-c", "MCP_URL=http://127.0.0.1:$PORT/mcp exec uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'"]

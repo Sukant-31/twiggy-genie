@@ -48,26 +48,26 @@ def test_tools_have_typed_schemas(mode):
 @pytest.mark.parametrize("mode", ["auto", "legacy"])
 def test_full_order(mode):
     async def steps(mcp):
-        found = (await mcp.call_tool("search_restaurants", {"query": "dosa", "max_price": 130})).structured_content
+        found = (await mcp.call_tool("search_restaurants", {"query": "masala dosa", "max_price": 300})).structured_content
         dish = found["restaurants"][0]["dishes"][0]
-        await mcp.call_tool("add_to_cart", {"dish_id": dish["dish_id"], "quantity": 2})
+        await mcp.call_tool("add_to_cart", {"dish_id": dish["dish_id"], "quantity": 1})
         preview = (await mcp.call_tool("preview_order", {})).structured_content
         order = (await mcp.call_tool("place_order", {"confirmation_id": preview["confirmation_id"]})).structured_content
         tracked = (await mcp.call_tool("track_order", {"order_id": order["order_id"]})).structured_content
         cancelled = (await mcp.call_tool("cancel_order", {"order_id": order["order_id"]})).structured_content
-        return order, tracked, cancelled
+        return dish, order, tracked, cancelled
 
-    order, tracked, cancelled = session(steps, mode)
-    assert order["total"] == 240 and tracked["status"] == "PLACED" and cancelled["status"] == "CANCELLED"
+    dish, order, tracked, cancelled = session(steps, mode)
+    assert "Masala Dosa" in dish["name"] and order["total"] == dish["price"] and tracked["status"] == "PLACED" and cancelled["status"] == "CANCELLED"
 
 
 def test_allergen_diet_and_confirmation_traps():
     async def steps(mcp):
         return [error(await mcp.call_tool(name, args)) for name, args in [
-            ("add_to_cart", {"dish_id": "d11"}),  # declared peanut
-            ("add_to_cart", {"dish_id": "d4"}),  # "groundnut" only in the name
-            ("add_to_cart", {"dish_id": "d8"}),  # chicken
-            ("add_to_cart", {"dish_id": "d1", "quantity": -1}),
+            ("add_to_cart", {"dish_id": "D0010"}),  # Lemon Rice, declared peanut
+            ("add_to_cart", {"dish_id": "DTEST1"}),  # "groundnut" only in the name
+            ("add_to_cart", {"dish_id": "D0002"}),  # Chettinad Chicken
+            ("add_to_cart", {"dish_id": "D0001", "quantity": -1}),
             ("place_order", {"confirmation_id": "cnf_made_up"}),
             ("place_order", {}),
         ]]
@@ -80,7 +80,7 @@ def test_allergen_diet_and_confirmation_traps():
 def test_restrictions_can_only_get_stricter():
     async def steps(mcp):
         await mcp.call_tool("add_dietary_restrictions", {"allergens": ["dairy"], "diet": "eggetarian"})
-        return error(await mcp.call_tool("add_to_cart", {"dish_id": "d5"})), (
+        return error(await mcp.call_tool("add_to_cart", {"dish_id": "D0153"})), (  # Fruit Custard, dairy
             await mcp.call_tool("add_dietary_restrictions", {})).structured_content
 
     refusal, profile = session(steps, diet="veg", allergens=["peanut"])

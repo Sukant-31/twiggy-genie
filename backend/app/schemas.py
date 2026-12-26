@@ -23,9 +23,9 @@ class DishOut(BaseModel):
     name: str
     description: str
     price: int = Field(description="Price in rupees")
-    diet: Literal["veg", "egg", "nonveg"]
+    diet: Literal["veg", "egg", "nonveg"] = Field(description="The dataset's veg_type")
     jain_friendly: bool
-    spice_level: int
+    spice_level: int = Field(description="0 (not spicy) to 5")
     allergens: list[str]
     rating: float
     prep_minutes: int
@@ -35,9 +35,11 @@ class DishOut(BaseModel):
 class RestaurantOut(BaseModel):
     restaurant_id: str
     name: str
-    cuisines: list[str]
+    cuisine: str
     rating: float
-    is_open: bool
+    is_open: bool = Field(description="Whether it takes orders now")
+    open_hours: str = Field(description="Usual hours in IST, e.g. 10:00-23:00")
+    price_band: int = Field(description="1 (cheap) to 4 (expensive)")
     distance_km: float
     travel_minutes: int
 
