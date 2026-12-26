@@ -58,6 +58,9 @@ def tool(title: str, **hints: bool) -> Callable:
 
 
 READ = {"read_only_hint": True}
+# Per the MCP spec a tool that isn't read-only counts as destructive unless it says otherwise. Cart and preview
+# changes are easy to undo, so they say so; only place_order and cancel_order are destructive.
+UNDOABLE = {"read_only_hint": False, "destructive_hint": False}
 DishId = Annotated[str, Field(description="A dish_id returned by search_restaurants or get_menu", max_length=40)]
 
 
@@ -95,7 +98,7 @@ def get_menu(restaurant_id: Annotated[str, Field(max_length=40)]) -> schemas.Men
         return commerce.menu(db, user, restaurant_id)
 
 
-@tool("Add to cart")
+@tool("Add to cart", **UNDOABLE)
 def add_to_cart(
     dish_id: DishId,
     quantity: Annotated[int, Field(description="How many to add", ge=1, le=commerce.MAX_QUANTITY)] = 1,
@@ -108,7 +111,7 @@ def add_to_cart(
         return commerce.add_to_cart(db, user, dish_id, quantity, replace_cart)
 
 
-@tool("Change a cart item", idempotent_hint=True)
+@tool("Change a cart item", **UNDOABLE, idempotent_hint=True)
 def update_cart_item(
     dish_id: DishId,
     quantity: Annotated[int, Field(description="The new total quantity. 0 removes it.", ge=0, le=commerce.MAX_QUANTITY)],
@@ -125,7 +128,7 @@ def view_cart() -> schemas.Cart:
         return commerce.view_cart(db, user)
 
 
-@tool("Preview order")
+@tool("Preview order", **UNDOABLE)
 def preview_order() -> schemas.Preview:
     """Check the cart and get a confirmation_id. Show the preview to the user and wait for a clear yes before
     place_order. The id expires, works once, and stops working if the cart changes."""
@@ -133,7 +136,7 @@ def preview_order() -> schemas.Preview:
         return commerce.preview_order(db, user)
 
 
-@tool("Place order", destructive_hint=True)
+@tool("Place order", read_only_hint=False, destructive_hint=True)
 def place_order(
     confirmation_id: Annotated[str, Field(description="From preview_order", max_length=40)],
     confirm_again: Annotated[bool, Field(description="Set to true only after place_order returned "
@@ -154,7 +157,7 @@ def track_order(
         return commerce.order_out(commerce.get_order(db, user, order_id))
 
 
-@tool("Cancel order", destructive_hint=True)
+@tool("Cancel order", read_only_hint=False, destructive_hint=True)
 def cancel_order(order_id: Annotated[str, Field(max_length=40)]) -> schemas.OrderOut:
     """Cancel an order the user asked to cancel. Possible only before the kitchen starts PREPARING."""
     with as_user() as (db, user):
@@ -168,7 +171,7 @@ def get_order_history() -> schemas.OrderHistory:
         return commerce.history(db, user)
 
 
-@tool("Save a dietary restriction", idempotent_hint=True)
+@tool("Save a dietary restriction", **UNDOABLE, idempotent_hint=True)
 def add_dietary_restrictions(
     allergens: Annotated[list[str], Field(description="Allergens the user says they have", max_length=20)] = [],
     diet: Annotated[Literal["veg", "jain", "eggetarian"] | None, Field(description="The user's own diet")] = None,

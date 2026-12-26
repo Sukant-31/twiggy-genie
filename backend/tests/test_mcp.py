@@ -43,6 +43,9 @@ def test_tools_have_typed_schemas(mode):
     for tool in tools.values():
         assert tool.description and tool.input_schema["type"] == "object" and tool.output_schema["properties"]
     assert tools["place_order"].input_schema["required"] == ["confirmation_id"]
+    destructive = {name for name, t in tools.items() if not t.annotations.read_only_hint
+                   and t.annotations.destructive_hint is not False}
+    assert destructive == {"place_order", "cancel_order"}
 
 
 @pytest.mark.parametrize("mode", ["auto", "legacy"])
