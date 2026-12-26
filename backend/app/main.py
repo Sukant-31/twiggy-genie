@@ -31,7 +31,7 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
                    expose_headers=["mcp-session-id", "mcp-protocol-version", "www-authenticate"])
 
 _STATUS = {"UNKNOWN_CITY": 422, "BAD_LOCATION": 422, "DISH_NOT_FOUND": 404, "RESTAURANT_NOT_FOUND": 404, "ORDER_NOT_FOUND": 404,
-           "NOT_IN_CART": 404, "BLOCKED_BY_PROFILE": 403}
+           "NOT_IN_CART": 404, "OUTSIDE_DELIVERY_AREA": 409, "BLOCKED_BY_PROFILE": 403}
 
 
 @app.exception_handler(CommerceError)

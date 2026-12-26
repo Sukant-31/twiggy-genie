@@ -31,7 +31,7 @@ class DishOut(BaseModel):
     allergens: list[str]
     rating: float
     prep_minutes: int
-    delivery_eta_minutes: int = Field(description="Prep time plus travel time")
+    delivery_eta_minutes: int | None = Field(description="Prep time plus travel time. Empty if it doesn't deliver to the user")
 
 
 class RestaurantOut(BaseModel):
@@ -42,8 +42,10 @@ class RestaurantOut(BaseModel):
     is_open: bool = Field(description="Whether it takes orders now")
     open_hours: str = Field(description="Usual hours in IST, e.g. 10:00-23:00")
     price_band: int = Field(description="1 (cheap) to 4 (expensive)")
-    distance_km: float
-    travel_minutes: int
+    city: str
+    delivers_to_you: bool = Field(description="False for a restaurant in another city: it can be viewed, not ordered")
+    distance_km: float | None
+    travel_minutes: int | None
 
 
 class RestaurantHit(RestaurantOut):

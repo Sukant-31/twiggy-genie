@@ -103,13 +103,13 @@ def is_open(restaurant: Restaurant) -> bool:
 
 # --- Output shapes -----------------------------------------------------------------
 
-def dish_out(dish: Dish, travel: int) -> schemas.DishOut:
+def dish_out(dish: Dish, travel: int | None) -> schemas.DishOut:
     return schemas.DishOut(
         dish_id=dish.id, name=guardrails.clean_text(dish.name, 120) or f"Dish {dish.id}",
         description=guardrails.clean_text(dish.description), price=dish.price, diet=dish.veg_type,
         jain_friendly=dish.jain_friendly, spice_level=dish.spice_level,
         allergens=sorted(guardrails.dish_allergens(dish)), rating=dish.rating,
-        prep_minutes=dish.prep_minutes, delivery_eta_minutes=dish.prep_minutes + travel,
+        prep_minutes=dish.prep_minutes, delivery_eta_minutes=None if travel is None else dish.prep_minutes + travel,
     )
 
 
@@ -119,11 +119,13 @@ def _restaurant_name(restaurant: Restaurant) -> str:
 
 def _restaurant_fields(user: User, restaurant: Restaurant) -> dict:
     # The description is left out on purpose: it is untrusted and nothing needs it.
+    local = restaurant.city == user.city
     return dict(
         restaurant_id=restaurant.id, name=_restaurant_name(restaurant), cuisine=restaurant.cuisine,
         rating=restaurant.rating, is_open=is_open(restaurant), open_hours=restaurant.open_hours,
-        price_band=restaurant.price_band,
-        distance_km=round(distance_km(user, restaurant), 1), travel_minutes=travel_minutes(user, restaurant),
+        price_band=restaurant.price_band, city=restaurant.city, delivers_to_you=local,
+        distance_km=round(distance_km(user, restaurant), 1) if local else None,
+        travel_minutes=travel_minutes(user, restaurant) if local else None,
     )
 
 
@@ -250,10 +252,11 @@ def search(
 
 
 def menu(db: Session, user: User, restaurant_id: str) -> schemas.Menu:
+    """Any restaurant's menu, so a menu can be looked at from anywhere. Only one in the user's city takes orders."""
     restaurant = db.get(Restaurant, restaurant_id, options=[selectinload(Restaurant.dishes)])
-    if restaurant is None or restaurant.city != user.city:
-        raise CommerceError("RESTAURANT_NOT_FOUND", f"No restaurant {restaurant_id} in {user.city}")
-    travel = travel_minutes(user, restaurant)
+    if restaurant is None:
+        raise CommerceError("RESTAURANT_NOT_FOUND", f"No restaurant {restaurant_id}")
+    travel = travel_minutes(user, restaurant) if restaurant.city == user.city else None
     dishes, blocked = [], []
     for dish in sorted(restaurant.dishes, key=lambda d: -d.rating):
         shown = dish_out(dish, travel)
@@ -309,8 +312,11 @@ def _check_can_order(user: User, dish: Dish) -> None:
 
 def add_to_cart(db: Session, user: User, dish_id: str, quantity: int = 1, replace_cart: bool = False) -> schemas.Cart:
     dish = db.get(Dish, dish_id, options=[joinedload(Dish.restaurant)])
-    if dish is None or dish.restaurant.city != user.city:
-        raise CommerceError("DISH_NOT_FOUND", f"No dish {dish_id} in {user.city}. Use a dish_id from search or menu.")
+    if dish is None:
+        raise CommerceError("DISH_NOT_FOUND", f"No dish {dish_id}. Use a dish_id from search or menu.")
+    if dish.restaurant.city != user.city:
+        raise CommerceError("OUTSIDE_DELIVERY_AREA", f"{_restaurant_name(dish.restaurant)} is in {dish.restaurant.city} "
+                            f"and can't deliver to {user.city}")
     _check_can_order(user, dish)
 
     lines = _lines(db, user)

@@ -192,3 +192,12 @@ def test_moving_voids_the_preview():
     confirmation = me("POST", "/orders/preview").json()["confirmation_id"]
     me("PUT", "/me", diet="nonveg", allergens=[], city="Bengaluru", budget=500, lat=13.0, lng=77.6)
     assert me("POST", "/orders", confirmation_id=confirmation).json()["code"] == "CART_CHANGED"
+
+
+def test_menus_from_other_cities_can_be_viewed_not_ordered():
+    mumbai = user(city="Mumbai")
+    menu = mumbai("GET", "/restaurants/R001/menu").json()  # R001 is in Bengaluru
+    assert menu["restaurant"]["delivers_to_you"] is False and menu["restaurant"]["travel_minutes"] is None
+    assert menu["dishes"] and menu["dishes"][0]["delivery_eta_minutes"] is None
+    assert mumbai.add("D0001").json()["code"] == "OUTSIDE_DELIVERY_AREA"
+    assert mumbai.add("D9999").json()["code"] == "DISH_NOT_FOUND"
