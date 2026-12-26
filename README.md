@@ -80,7 +80,7 @@ app's own guardrail code.
 | --- | --- | --- |
 | M1 | Auth, profile, per-user data | Done |
 | M2 | Filters, ETA, lifecycle, closed restaurants | Done |
-| M3 | MCP server with typed schemas and confirmation flow | Done, tested with MCP Inspector and the Python SDK client |
+| M3 | MCP server with typed schemas and confirmation flow | Done. Full order flow tested with the MCP Inspector CLI, the official Python client (current and legacy protocol) and the `mcp-remote` bridge that Claude Desktop uses. Not yet tried inside the Cursor and Claude Desktop apps |
 | M4 | Multi-turn agent, one clarifying question, preview then "yes" | Built, real-model results pending |
 | M5 | Guardrails in code | Done |
 | M6 | Eval script | Script done, results pending |
