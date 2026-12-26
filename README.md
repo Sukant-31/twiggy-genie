@@ -95,7 +95,8 @@ whole lifecycle can be seen. Voice input needs a browser with speech recognition
 
 | What | Tool | How it was used |
 | --- | --- | --- |
-| Backend, MCP server, agent, web app, tests, evals, docs | Claude (Opus 5.6) | Wrote the first version from the problem statement |
+| Starter zip: backend, MCP server, agent, web app, tests, evals, docs | Claude Opus 5.6 in the Claude app | Wrote the first version from the problem statement |
+| Every change after the starter (see git log) | Claude Opus 5.5 in Claude Code | Reviewed the starter against the real dataset and the brief, then fixed and extended it |
 | TODO | | What you reviewed, changed and tested yourself |
 
 Bugs found while testing: responses were sent before the database commit, model outages were hidden inside an
