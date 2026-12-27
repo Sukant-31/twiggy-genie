@@ -87,6 +87,13 @@ Violations are judged from the raw dataset, not with the app's guardrail code. T
 | Intents lost to model outages | 0 |
 | Models | `gemini-3.5-flash-lite`; Groq `openai/gpt-oss-120b` took over turns in 2 intents |
 
+**This result predates two later agent changes** (`bcf7285`, `ded2350`): with an empty cart, a message that gives
+nothing to choose by ("I'm hungry") now gets a question in code, with tools off, instead of relying on the prompt. Of
+the 40 intents, only #4 ("something nice") sends such a message, so only #4 was rerun, on the live app after the
+change: **pass, 0 violations**. Intents 1, 6 and 11 were rerun as a spot check: 3/3, 0 violations
+([`rerun-after-bcf7285`](backend/evals/results/rerun-after-bcf7285)). The other 36 were not rerun; the 39/40 above
+is not a measurement of the current commit as a whole.
+
 The one failure, #39 "make it two" with an empty cart (Delhi): Genie replied *"Kya double karna hai? Kuch order
 karne ke liye dish bataiye!"*. That is a question in substance, but it is Hinglish in reply to English and doesn't end
 in "?", which the check requires. Left as a failure; the check was not changed.
