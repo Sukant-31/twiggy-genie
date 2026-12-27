@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import agent, commerce, guardrails, schemas
+from . import agent, commerce, guardrails, schemas, transcribe
 from .db import Conversation, User, session_scope
 from .mcp_server import profile_out
 from .security import DbSession, create_token, current_user, hash_password, rate_limit, verify_password
@@ -240,3 +240,17 @@ def chat(data: ChatIn, user: Me, request: Request) -> StreamingResponse:
     token = request.headers["authorization"].split(" ", 1)[1]
     return _sse(agent.run_turn(conversation_id=data.conversation_id, profile=profile_out(user), user_id=user.id,
                                token=token, message=data.message))
+
+
+@api.post("/transcribe")
+async def transcribe_clip(request: Request, user: Me) -> dict[str, str]:
+    """Speech to text for browsers without their own. The body is the raw recording, at most 1 MB; it is not stored."""
+    kind = transcribe.media_type(request.headers.get("content-type", ""))
+    if int(request.headers.get("content-length") or 0) > transcribe.MAX_BYTES:
+        raise HTTPException(413, "That recording is too long. Keep it under 30 seconds.")
+    audio = bytearray()
+    async for chunk in request.stream():
+        audio += chunk
+        if len(audio) > transcribe.MAX_BYTES:
+            raise HTTPException(413, "That recording is too long. Keep it under 30 seconds.")
+    return {"text": await to_thread.run_sync(transcribe.transcribe, bytes(audio), kind, user.id)}
