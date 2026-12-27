@@ -6,7 +6,7 @@ flowchart LR
   browser -->|REST| api[Commerce API]
   agent -->|HTTP + user's token| mcp["MCP server /mcp"]
   other[Claude, Cursor, Inspector] -->|HTTP + user's token| mcp
-  agent --> llm[Gemini, then Groq, then OpenRouter]
+  agent --> llm[Gemini, then Groq, optional OpenRouter]
   mcp --> rules[commerce.py + guardrails.py]
   api --> rules
   rules --> db[(Postgres)]
@@ -19,8 +19,8 @@ one and be missing in the other. Genie has no private access: it is an ordinary 
 
 | Table | Notes |
 | --- | --- |
-| `users` | Diet, allergens, city, budget. Passwords are salted scrypt hashes |
-| `restaurants`, `dishes` | Seeded once from `data/` |
+| `users` | Diet, allergens, city, optional `lat`/`lng` delivery point, budget. Passwords are salted scrypt hashes |
+| `restaurants`, `dishes` | Seeded once from `data/raw` with the dataset's own fields and ids (R001, D0001). `is_open` decides ordering; `open_hours` is shown only. Descriptions are stored but never returned |
 | `cart_items` | Key is (user, dish). One restaurant per cart |
 | `order_previews` | The confirmation id: user, cart fingerprint, expiry, used-at, asked-again-at |
 | `orders`, `order_items` | Price copied at order time. `preview_id` is unique |
