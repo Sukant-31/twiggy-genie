@@ -61,7 +61,8 @@ def _wait_from(response, detail: str) -> float | None:
             return float(retry_after)
         except ValueError:
             pass
-    match = re.search(r"try again in ([0-9.]+)s", detail)
+    # Groq: "Please try again in 9.32s". Gemini: "retryDelay": "23s", deep in the error body.
+    match = re.search(r"try again in ([0-9.]+)s", detail) or re.search(r'"retryDelay":\s*"([0-9.]+)s"', detail)
     return float(match.group(1)) if match else None
 
 
@@ -126,9 +127,9 @@ async def _stream_one(provider: Provider, messages: list[dict], tools: list[dict
         async with http.stream("POST", f"{provider.base_url}/chat/completions", json=body,
                                headers={"Authorization": f"Bearer {provider.api_key}"}) as response:
             if response.status_code != 200:
-                detail = (await response.aread()).decode(errors="replace")[:300]
-                message = f"{provider.name} returned {response.status_code}: {detail}"
-                if response.status_code == 429:
+                detail = (await response.aread()).decode(errors="replace")
+                message = f"{provider.name} returned {response.status_code}: {detail[:300]}"
+                if response.status_code == 429:  # parse the whole body: Gemini puts the wait near the end
                     raise RateLimited(message, _wait_from(response, detail))
                 raise LLMUnavailable(message)
             async for line in response.aiter_lines():

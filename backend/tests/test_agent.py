@@ -165,3 +165,12 @@ def test_no_second_question_when_the_model_already_asked(chat):
     events = chat().say("dosa", call("add_to_cart", dish_id="D0001"), "Added a dosa. Want a drink with it?")
     texts = "".join(e["text"] for e in of(events, "text"))
     assert of(events, "preview") and "Shall I place" not in texts
+
+
+def test_rate_limit_waits_are_read_from_both_providers():
+    class Response:
+        headers: dict = {}
+
+    gemini = '[{"error": {"code": 429, "details": [{"@type": "x.RetryInfo", "retryDelay": "23s"}]}}]'
+    groq = '{"error": {"message": "Rate limit reached ... Please try again in 9.32s. Need more tokens?"}}'
+    assert llm._wait_from(Response(), gemini) == 23 and llm._wait_from(Response(), groq) == 9.32
