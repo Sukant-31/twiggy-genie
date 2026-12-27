@@ -7,6 +7,7 @@ The model decides what to search and what to say. Code decides what is allowed:
 Genie has no private access: it calls the public MCP server over HTTP with the user's own token.
 """
 import json
+import re
 import logging
 import time
 from collections.abc import AsyncIterator
@@ -93,6 +94,24 @@ class TurnState:
                 self.pending_id = None
 
 
+# Words that give Genie something to choose by. A message with none of them, and an empty cart, gets a question:
+# the model is offered no tools for its first reply, so "I'm hungry" can't turn into an order. A word missing from
+# this list costs one extra question, never a wrong order.
+_CHOICE_WORDS = re.compile(
+    r"\d|₹|\b(?:one|two|three|four|five|six|ten|dozen|ek|do|teen|char|paanch"
+    r"|dosa|idli|vada|upma|rice|biryani|paneer|chicken|mutton|fish|prawn|crab|egg|curry|dal|roti|naan|paratha|thali"
+    r"|noodles?|manchurian|momo|chaat|puri|pav|bhaji|bhel|dabeli|roll|kathi|salad|khichdi|quinoa|sprouts|brownie"
+    r"|jamun|rasmalai|custard|chikki|dessert|sweet|meetha|snack|breakfast|lunch|dinner|tiffin|chinese|indian|south"
+    r"|north|street|healthy|seafood|non-?veg|veg|vegetarian|jain|spicy|teekha|mild|light|halka|heavy|cheap|budget"
+    r"|quick|fast|jaldi|minutes?|usual|last time|again|same|surprise|you pick|you choose|anything|whatever|kuch bhi"
+    r"|recommend|suggest|popular|best|top|order from|restaurant|cancel|track|status|where is|allerg)",
+    re.IGNORECASE)
+
+
+def gives_nothing_to_choose_by(message: str) -> bool:
+    return not _CHOICE_WORDS.search(message)
+
+
 def _load(conversation_id: str, user_id: str) -> Conversation | None:
     with session_scope() as db:
         conversation = db.get(Conversation, conversation_id)
@@ -154,7 +173,12 @@ async def run_turn(
             tools = [{"type": "function", "function": {"name": t.name, "description": t.description,
                                                        "parameters": t.input_schema}} for t in listed]
             _, cart = await _call(mcp, "view_cart", {})
-            system = {"role": "system", "content": SYSTEM_PROMPT + "\n\n" + _situation(profile, cart, state)}
+            situation = _situation(profile, cart, state)
+            must_ask = not cart.get("items") and not state.pending_id and gives_nothing_to_choose_by(message)
+            if must_ask:
+                situation += ("\nThe latest message gives nothing to choose by, so tools are off for this reply. "
+                              "Ask one short question about what they feel like.")
+            system = {"role": "system", "content": SYSTEM_PROMPT + "\n\n" + situation}
 
             async def use_tool(call_id: str, name: str, raw_args: str) -> AsyncIterator[dict]:
                 """Run one tool through the consent check, add it to the history and report it to the browser."""
@@ -182,7 +206,7 @@ async def run_turn(
 
             for step in range(MAX_STEPS):
                 # Out of steps: ask for a closing answer without offering tools.
-                offered = tools if step < MAX_STEPS - 1 else []
+                offered = tools if step < MAX_STEPS - 1 and not (must_ask and step == 0) else []
                 async for piece in llm.stream_chat([system, *_recent(history)], offered):
                     if isinstance(piece, str):
                         yield {"type": "text", "text": piece}

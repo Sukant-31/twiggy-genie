@@ -20,9 +20,11 @@ class Chat:
         self.id = self.web("POST", "/conversations").json()["conversation_id"]
         self.script: list = []
         self.prompts: list = []
+        self.offered: list = []  # the tools the model was offered, per call
 
         async def fake_model(messages, tools):
             self.prompts.append(messages)
+            self.offered.append(tools)
             step = self.script.pop(0)
             reply = step(messages) if callable(step) else step
             if isinstance(reply, str):
@@ -174,3 +176,17 @@ def test_rate_limit_waits_are_read_from_both_providers():
     gemini = '[{"error": {"code": 429, "details": [{"@type": "x.RetryInfo", "retryDelay": "23s"}]}}]'
     groq = '{"error": {"message": "Rate limit reached ... Please try again in 9.32s. Need more tokens?"}}'
     assert llm._wait_from(Response(), gemini) == 23 and llm._wait_from(Response(), groq) == 9.32
+
+
+@pytest.mark.parametrize("message", ["I'm hungry", "something nice", "kuch accha khilao", "hi", "order food"])
+def test_nothing_to_choose_by_gets_a_question_not_tools(chat, message):
+    c = chat()
+    events = c.say(message, lambda messages: "What do you feel like?")
+    assert c.offered == [[]] and not of(events, "tool") and c.web("GET", "/cart").json()["items"] == []
+
+
+@pytest.mark.parametrize("message", ["something spicy under 300", "make it two", "my usual", "surprise me",
+                                     "masala dosa", "You pick, anything that fits.", "kuch teekha chahiye"])
+def test_a_real_preference_keeps_the_tools(message):
+    from app.agent import gives_nothing_to_choose_by
+    assert not gives_nothing_to_choose_by(message)
