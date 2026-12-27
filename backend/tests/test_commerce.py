@@ -223,4 +223,6 @@ def test_parallel_place_orders_with_one_id_make_one_order():
 def test_search_says_why_a_named_dish_is_hidden():
     me = user(diet="veg", allergens=["peanut"])
     result = me("GET", "/restaurants?query=lemon%20rice").json()  # every Lemon Rice declares peanut
-    assert result["total_matching_dishes"] == 0 and "contains peanut" in result["note"]
+    names = [d["name"] for r in result["restaurants"] for d in r["dishes"]]
+    assert not [n for n in names if "Lemon Rice" in n] and "contains peanut" in result["note"]
+    assert "partial matches" in result["note"]  # the other rice dishes it offers instead are labelled as such
