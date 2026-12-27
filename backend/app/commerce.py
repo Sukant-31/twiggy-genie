@@ -375,7 +375,7 @@ def _limits_crossed(user: User, total: int) -> list[str]:
     if total > settings.high_value_limit:
         warnings.append(f"The total of ₹{total} is above ₹{settings.high_value_limit}")
     if total > user.budget:
-        warnings.append(f"The total of ₹{total} is above the user's budget of ₹{user.budget}")
+        warnings.append(f"The total of ₹{total} is above your budget of ₹{user.budget}")
     return warnings
 
 
