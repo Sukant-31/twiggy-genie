@@ -20,8 +20,7 @@ class FakeGroq:
 
     def post(self, url, **kwargs):
         self.sent.append((url, kwargs))
-        body = self.body if self.body is not None else {
-            "text": " Something spicy under 300.", "segments": [{"text": " Something spicy under 300.", "no_speech_prob": 0.01}]}
+        body = self.body if self.body is not None else {"text": " Something spicy under 300."}
         return types.SimpleNamespace(status_code=self.status, json=lambda: body)
 
 
@@ -76,9 +75,9 @@ def test_refuses_what_is_not_audio(groq):
     assert post(kind="application/json").status_code == 415 and not groq.sent
 
 
-def test_empty_or_silent_recordings_say_nothing_was_heard(groq):
+def test_empty_recordings_and_empty_transcripts_say_nothing_was_heard(groq):
     assert post(audio=b"").status_code == 422
-    groq.body = {"text": " Thank you.", "segments": [{"text": " Thank you.", "no_speech_prob": 0.93}]}
+    groq.body = {"text": "  "}
     response = post()
     assert response.status_code == 422 and "didn't hear" in response.json()["detail"]
 

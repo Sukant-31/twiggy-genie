@@ -22,7 +22,8 @@ FILE_NAMES = {"audio/webm": "clip.webm", "audio/ogg": "clip.ogg", "audio/mp4": "
 # Groq's free tier allows 10 requests a minute and 100 a day for the whole key, so stay under that for everyone together,
 # and give one user at most a few clips a minute.
 LIMITS = [("user", 60, 4), ("all", 60, 8), ("all", 24 * 3600, 90)]
-NO_SPEECH = 0.6  # Whisper invents words ("Thank you.") for silence; trust its own no-speech score instead
+# Whisper invents words for silence ("Altyazı M.K." on Groq), and Groq's no_speech_prob is 0 even then, so the browser
+# checks the loudness and doesn't send silent clips. The server only refuses empty ones.
 
 
 def _take(user_id: str) -> None:
@@ -58,7 +59,7 @@ def transcribe(audio: bytes, kind: str, user_id: str) -> str:
             GROQ_URL, timeout=httpx.Timeout(30, connect=10),
             headers={"Authorization": f"Bearer {settings.groq_api_key}"},
             files={"file": (FILE_NAMES[kind], audio, kind)},
-            data={"model": MODEL, "response_format": "verbose_json", "temperature": "0",
+            data={"model": MODEL, "response_format": "json", "temperature": "0",
                   "prompt": "Ordering food in India: dosa, idli, paneer, biryani, thali, under 300 rupees, make it two, yes."},
         )
     except httpx.HTTPError as error:
@@ -73,9 +74,7 @@ def transcribe(audio: bytes, kind: str, user_id: str) -> str:
             raise HTTPException(422, "That recording couldn't be read. Try again.")
         raise HTTPException(503, "Voice input is unavailable right now. Type your message instead.")
     result = response.json()
-    segments = result.get("segments") or []
-    heard = [s for s in segments if s.get("no_speech_prob", 0) < NO_SPEECH] if segments else [result]
-    text = " ".join(s.get("text", "").strip() for s in heard).strip()
+    text = (result.get("text") or "").strip()
     if not text:
         raise HTTPException(422, "I didn't hear anything. Try again, a little closer to the mic.")
     return text[:1000]
