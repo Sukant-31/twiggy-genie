@@ -88,8 +88,17 @@ app's own guardrail code.
 | Bonus | Voice in and out, Hinglish, time-of-day suggestions | Built, needs a check on the live app |
 | – | Group orders | Not built |
 
-Known limits: distance is measured from the city centre, not the typed address. Order stages last 45 seconds each so the
-whole lifecycle can be seen. Voice input needs a browser with speech recognition, such as Chrome.
+Known limits:
+
+- Travel time starts at the user's `lat`/`lng` if the profile has one (it must lie within 25 km of the city), otherwise
+  at the city centre. The typed address is not geocoded.
+- `open_hours` is shown, but only the dataset's `is_open` flag decides if a restaurant takes orders, so results don't
+  depend on the time of day a test runs.
+- Order stages last 45 seconds each so the whole lifecycle can be seen.
+- Models: Gemini `gemini-3.5-flash-lite` first, Groq `openai/gpt-oss-120b` as fallback. On free tiers both hit
+  per-minute limits; a 429 that names a wait of up to 30 s is waited out once. Groq's free tier (8,000 tokens a
+  minute, about 3,000 per Genie request) makes the fallback slow: 10 to 45 s per message in our tests.
+- Voice input needs a browser with speech recognition, such as Chrome.
 
 ## AI usage log
 
