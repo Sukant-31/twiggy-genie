@@ -101,6 +101,18 @@ async function request(method: string, path: string, body?: unknown, signal?: Ab
   return response
 }
 
+/** Speech to text on the server, for browsers without their own. Sends the raw recording; gets back the words. */
+export async function transcribe(audio: Blob): Promise<string> {
+  const response = await fetch('/api/transcribe', {
+    method: 'POST',
+    headers: { 'Content-Type': audio.type || 'audio/webm', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+    body: audio,
+  })
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new ApiError(response.status, data?.detail ?? 'Voice input did not work. Type your message.')
+  return data.text
+}
+
 export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   return (await request(method, path, body)).json()
 }

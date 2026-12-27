@@ -4,7 +4,7 @@ import { Connect } from './Connect'
 import { ProfileForm, type ProfileFields } from './ProfileForm'
 import { Lines, Ticket } from './Ticket'
 import { Trace, type ToolStep } from './Trace'
-import { canListen, speak, useListening } from './voice'
+import { MAX_SECONDS, canListen, speak, useListening } from './voice'
 import { Welcome } from './Welcome'
 
 type Item =
@@ -147,13 +147,16 @@ function Genie({ onLeave }: { onLeave: () => void }) {
     setBusy(false)
   }
 
-  const { listening, toggle } = useListening((text, final) => {
+  // A transcript is sent exactly like typed text, so a spoken "yes" follows the same rules as a typed one.
+  const { state: listenState, toggle } = useListening((text, final) => {
+    setProblem('')
     setDraft(text)
     if (final) {
       setVoiceOn(true)
       void send(text)
     }
-  })
+  }, setProblem)
+  const listening = listenState === 'listening'
 
   async function attempt(action: () => Promise<void>) {
     setProblem('')
@@ -244,10 +247,12 @@ function Genie({ onLeave }: { onLeave: () => void }) {
         {problem && !dialog && <p className="error" role="alert">{problem}</p>}
         <form className="composer" onSubmit={submit}>
           <input value={draft} maxLength={1000} aria-label="Message Genie"
-            placeholder={listening ? 'Listening…' : 'Something spicy under ₹300, no peanuts'}
+            placeholder={listening ? `Listening… (up to ${MAX_SECONDS} s, press Stop when done)`
+              : listenState === 'transcribing' ? 'Turning your voice into text…' : 'Something spicy under ₹300, no peanuts'}
             onChange={(e) => setDraft(e.target.value)} />
           {canListen && (
-            <button type="button" className="quiet" aria-pressed={listening} onClick={toggle}>
+            <button type="button" className="quiet" aria-pressed={listening} onClick={toggle}
+              disabled={busy || listenState === 'transcribing'}>
               {listening ? 'Stop' : 'Speak'}
             </button>
           )}
