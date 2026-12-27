@@ -226,3 +226,9 @@ def test_search_says_why_a_named_dish_is_hidden():
     names = [d["name"] for r in result["restaurants"] for d in r["dishes"]]
     assert not [n for n in names if "Lemon Rice" in n] and "contains peanut" in result["note"]
     assert "partial matches" in result["note"]  # the other rice dishes it offers instead are labelled as such
+
+
+def test_preference_words_are_not_dish_names():
+    me = user()
+    spicy = me("GET", "/restaurants?query=kuch%20spicy%20chahiye&min_spice=3").json()
+    assert spicy["total_matching_dishes"] > 0 and spicy["note"] == ""

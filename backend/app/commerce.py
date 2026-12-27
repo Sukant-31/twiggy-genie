@@ -143,7 +143,10 @@ def order_out(order: Order) -> schemas.OrderOut:
 # --- Search and menu ---------------------------------------------------------------
 
 _STOP_WORDS = {"a", "an", "and", "the", "some", "something", "food", "dish", "dishes", "restaurant", "restaurants",
-               "with", "for", "of", "in", "me", "order", "want", "good", "best", "near", "from"}
+               "with", "for", "of", "in", "me", "order", "want", "good", "best", "near", "from",
+               # Preferences, not dish names: the filters (spice, price, veg, ETA) handle them.
+               "spicy", "spice", "mild", "hot", "cheap", "light", "quick", "fast", "tasty", "nice", "please", "under",
+               "veg", "vegetarian", "nonveg", "kuch", "chahiye", "bhai", "khana", "accha", "jaldi", "teekha"}
 
 
 def _words(text: str) -> set[str]:
