@@ -140,7 +140,7 @@ Known limits:
 | --- | --- | --- |
 | Starter zip: backend, MCP server, agent, web app, tests, evals, docs | Claude Opus 5.6 in the Claude app | Wrote the first version from the problem statement |
 | Every change after the starter (see git log) | Claude Opus 5.5 in Claude Code | Reviewed the starter against the real dataset and the brief, then fixed and extended it |
-| TODO | | What you reviewed, changed and tested yourself |
+| Sukant (manual work) | None (by hand) | Created the Gemini, Groq, Neon and Render setup and deployed the app; confirmed the live app writes to Neon; tested the live app by hand: a peanut request was refused for a peanut-allergic profile, and a paneer order went through preview, yes, placement and tracking. Voice was not tested, because my browser has no speech recognition. |
 
 Bugs found while testing: responses were sent before the database commit, model outages were hidden inside an
 `ExceptionGroup`, and a React effect crashed newer Chrome. All three are fixed.
