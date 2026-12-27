@@ -52,7 +52,7 @@ class RateLimited(LLMUnavailable):
         self.wait_seconds = wait_seconds
 
 
-MAX_RATE_LIMIT_WAIT = 15  # seconds; longer than that, the user is better off with an error
+MAX_RATE_LIMIT_WAIT = 30  # seconds. Groq's free tier often asks for 10-20 s; past 30, an error is kinder
 
 
 def _wait_from(response, detail: str) -> float | None:
