@@ -42,9 +42,14 @@ after that refusal.
 ## How the agent decides to ask or act
 
 It acts when the message holds at least one real preference and asks one question when there is nothing to choose by, or
-when two readings give different orders. This part is a prompt, because it is a judgement about language. What follows
-from it is code: a wrong guess costs one preview, never an order. If the model changes the cart and forgets the preview,
-the code adds it.
+when two readings give different orders. Most of this is a prompt, because it is a judgement about language. What
+follows from it is code: a wrong guess costs one preview, never an order. If the model changes the cart and forgets the
+preview, the code adds it.
+
+One case moved into code after the live app turned "I'm hungry" into an order in 2 of 6 tries
+(`agent.gives_nothing_to_choose_by`). With an empty cart, no preview waiting, and Genie's last message not a question,
+a message with no dish, cuisine, meal, price, spice, diet, "usual" or "you pick" word gets a reply with **no tools
+offered**, so the model can only ask. The word list errs towards asking: a missed word costs one extra question.
 
 ## Guardrails
 
