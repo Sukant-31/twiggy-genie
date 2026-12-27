@@ -11,6 +11,8 @@ COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/ ./
 COPY data/ /srv/data/
+# Readable whatever the file modes were on the machine that built the image.
+RUN chmod -R a+rX /srv/data
 COPY --from=web /web/dist /srv/frontend/dist
 # /srv/var is the one folder the app user can write: the SQLite fallback lives there when DATABASE_URL isn't set.
 RUN useradd --system app && mkdir -p /srv/var && chown app /srv/var
