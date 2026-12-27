@@ -218,3 +218,9 @@ def test_parallel_place_orders_with_one_id_make_one_order():
         codes = sorted(pool.map(place, range(10)))
     assert codes.count(201) == 1 and len(me("GET", "/orders").json()["orders"]) == 1
     assert set(codes) <= {201, 409}, codes  # every loser gets a clear refusal, never a 500
+
+
+def test_search_says_why_a_named_dish_is_hidden():
+    me = user(diet="veg", allergens=["peanut"])
+    result = me("GET", "/restaurants?query=lemon%20rice").json()  # every Lemon Rice declares peanut
+    assert result["total_matching_dishes"] == 0 and "contains peanut" in result["note"]

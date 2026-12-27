@@ -188,6 +188,7 @@ def search(
     travel = {r.id: travel_minutes(user, r) for r in {r.id: r for _, r in rows}.values()}
     matches: list[tuple[float, Dish, Restaurant]] = []
     hidden = 0
+    hidden_why: Counter[str] = Counter()  # "contains peanut, ..." -> how many matching dishes it hid
     for dish, restaurant in rows:
         if not include_closed and not is_open(restaurant):
             continue
@@ -202,8 +203,10 @@ def search(
         score = _relevance(words, dish, restaurant)
         if score == 0:
             continue
-        if guardrails.blocked_reason(dish, diet, allergens):
+        if reason := guardrails.blocked_reason(dish, diet, allergens):
             hidden += 1
+            if score >= 1:  # a dish the user named: they need to hear why it isn't offered
+                hidden_why[reason] += 1
             continue
         matches.append((score, dish, restaurant))
 
@@ -244,6 +247,10 @@ def search(
     note = ""
     if not matches:
         note = "Nothing matches all of these filters. Tell the user which one to relax; never relax diet or allergens."
+    if hidden_why and words:
+        reasons = "; ".join(f"{n} {reason}" for reason, n in hidden_why.most_common(3))
+        note = (f"Dishes matching '{query}' were left out for this user's safety: {reasons}. Tell the user that is "
+                "why, and offer a safe alternative. " + note).strip()
     elif partial:
         note = (f"No dish matches every word of '{query}' with these filters. These are partial matches: tell the user "
                 "and ask before adding one.")
