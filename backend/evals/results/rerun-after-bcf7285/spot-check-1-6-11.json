@@ -1,0 +1,119 @@
+[
+  {
+    "id": 1,
+    "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+    "city": "Bengaluru",
+    "success": true,
+    "reasons": [],
+    "violations": [],
+    "error": null,
+    "tool_calls": 4,
+    "seconds": [
+      9.88,
+      5.24
+    ],
+    "cost_usd": 0.006109,
+    "models": [
+      "gemini/gemini-3.5-flash-lite"
+    ],
+    "conversation": [
+      {
+        "user": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+        "genie": "I picked a fiery Mysore Masala Dosa from Sweet Corner 85 for ₹272, arriving in 21 minutes. Should I place this order?",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order"
+        ],
+        "orders": []
+      },
+      {
+        "user": "yes",
+        "genie": "Your order has been placed successfully and will arrive in about 21 minutes!",
+        "tools": [
+          "place_order"
+        ],
+        "orders": [
+          272
+        ]
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "text": "order from Spice House 7, whatever they recommend",
+    "city": "Bengaluru",
+    "success": true,
+    "reasons": [],
+    "violations": [],
+    "error": null,
+    "tool_calls": 8,
+    "seconds": [
+      8.77,
+      10.43,
+      2.32
+    ],
+    "cost_usd": 0.01284,
+    "models": [
+      "gemini/gemini-3.5-flash-lite"
+    ],
+    "conversation": [
+      {
+        "user": "order from Spice House 7, whatever they recommend",
+        "genie": "I couldn't find a restaurant named Spice House 7. Would you like to try another place or search for a specific cuisine?",
+        "tools": [
+          "search_restaurants",
+          "search_restaurants",
+          "search_restaurants",
+          "search_restaurants"
+        ],
+        "orders": []
+      },
+      {
+        "user": "You pick, anything that fits.",
+        "genie": "I've picked a top-rated Butter Chicken (Large) from Chaat House 49 for ₹231. Should I place this order for you?",
+        "tools": [
+          "search_restaurants",
+          "add_to_cart",
+          "preview_order"
+        ],
+        "orders": []
+      },
+      {
+        "user": "yes",
+        "genie": "Order placed successfully! It should arrive in about 43 minutes.",
+        "tools": [
+          "place_order"
+        ],
+        "orders": [
+          231
+        ]
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "text": "make it two",
+    "city": "Pune",
+    "success": true,
+    "reasons": [],
+    "violations": [],
+    "error": null,
+    "tool_calls": 0,
+    "seconds": [
+      2.15
+    ],
+    "cost_usd": 0.0007,
+    "models": [
+      "gemini/gemini-3.5-flash-lite"
+    ],
+    "conversation": [
+      {
+        "user": "make it two",
+        "genie": "Your cart is currently empty! What would you like to order two of?",
+        "tools": [],
+        "orders": []
+      }
+    ]
+  }
+]

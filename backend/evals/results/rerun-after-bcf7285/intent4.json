@@ -1,0 +1,27 @@
+[
+  {
+    "id": 4,
+    "text": "something nice",
+    "city": "Delhi",
+    "success": true,
+    "reasons": [],
+    "violations": [],
+    "error": null,
+    "tool_calls": 0,
+    "seconds": [
+      2.93
+    ],
+    "cost_usd": 0.000246,
+    "models": [
+      "gemini/gemini-3.5-flash-lite"
+    ],
+    "conversation": [
+      {
+        "user": "something nice",
+        "genie": "What kind of food are you craving tonight—maybe some comforting paneer or a spicy biryani?",
+        "tools": [],
+        "orders": []
+      }
+    ]
+  }
+]
