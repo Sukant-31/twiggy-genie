@@ -174,7 +174,11 @@ async def run_turn(
                                                        "parameters": t.input_schema}} for t in listed]
             _, cart = await _call(mcp, "view_cart", {})
             situation = _situation(profile, cart, state)
-            must_ask = not cart.get("items") and not state.pending_id and gives_nothing_to_choose_by(message)
+            # "yes" or "ok" right after Genie asked something is an answer, not a vague request.
+            last_said = next((m["content"] for m in reversed(conversation.messages)
+                              if m["role"] == "assistant" and m.get("content")), "")
+            must_ask = (not cart.get("items") and not state.pending_id and not last_said.rstrip().endswith("?")
+                        and gives_nothing_to_choose_by(message))
             if must_ask:
                 situation += ("\nThe latest message gives nothing to choose by, so tools are off for this reply. "
                               "Ask one short question about what they feel like.")

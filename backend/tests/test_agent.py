@@ -190,3 +190,10 @@ def test_nothing_to_choose_by_gets_a_question_not_tools(chat, message):
 def test_a_real_preference_keeps_the_tools(message):
     from app.agent import gives_nothing_to_choose_by
     assert not gives_nothing_to_choose_by(message)
+
+
+def test_a_short_answer_to_genies_question_keeps_the_tools(chat):
+    c = chat()
+    c.say("I'm hungry", lambda messages: "Would you like a masala dosa?")
+    c.say("yes", call("search_restaurants", query="masala dosa"), "Here are some.")
+    assert c.offered[-2] != []  # the reply to Genie's question was offered the tools
