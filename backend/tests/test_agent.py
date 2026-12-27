@@ -139,3 +139,23 @@ def test_model_outage_is_reported_and_keeps_the_cart(chat, monkeypatch):
     response = httpx.post(f"{BASE}/api/chat", json={"conversation_id": c.id, "message": "hi"},
                           headers={"Authorization": f"Bearer {c.web.token}"})
     assert "LLM_UNAVAILABLE" in response.text and len(c.web("GET", "/cart").json()["items"]) == 1
+
+
+def test_a_short_rate_limit_is_waited_out(monkeypatch):
+    import asyncio
+
+    attempts = []
+
+    async def fake_stream(provider, messages, tools):
+        attempts.append(provider.name)
+        if len(attempts) == 1:
+            raise llm.RateLimited("429", wait_seconds=0.01)
+        yield llm.Reply(text="hi")
+
+    monkeypatch.setattr(llm, "providers", lambda: [llm.Provider("groq", "", "k", "m", 0, 0)])
+    monkeypatch.setattr(llm, "_stream_one", fake_stream)
+
+    async def run():
+        return [piece async for piece in llm.stream_chat([], [])]
+
+    assert asyncio.run(run())[-1].text == "hi" and attempts == ["groq", "groq"]

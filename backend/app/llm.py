@@ -2,8 +2,10 @@
 
 Providers are tried in order. If one is rate limited or down, the next takes over.
 """
+import asyncio
 import json
 import logging
+import re
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 
@@ -40,6 +42,27 @@ def providers() -> list[Provider]:
 
 class LLMUnavailable(Exception):
     pass
+
+
+class RateLimited(LLMUnavailable):
+    """A 429 that says how long to wait, e.g. Groq's free tier: "Please try again in 9.32s"."""
+
+    def __init__(self, message: str, wait_seconds: float | None):
+        super().__init__(message)
+        self.wait_seconds = wait_seconds
+
+
+MAX_RATE_LIMIT_WAIT = 15  # seconds; longer than that, the user is better off with an error
+
+
+def _wait_from(response, detail: str) -> float | None:
+    if retry_after := response.headers.get("retry-after"):
+        try:
+            return float(retry_after)
+        except ValueError:
+            pass
+    match = re.search(r"try again in ([0-9.]+)s", detail)
+    return float(match.group(1)) if match else None
 
 
 @dataclass
@@ -104,7 +127,10 @@ async def _stream_one(provider: Provider, messages: list[dict], tools: list[dict
                                headers={"Authorization": f"Bearer {provider.api_key}"}) as response:
             if response.status_code != 200:
                 detail = (await response.aread()).decode(errors="replace")[:300]
-                raise LLMUnavailable(f"{provider.name} returned {response.status_code}: {detail}")
+                message = f"{provider.name} returned {response.status_code}: {detail}"
+                if response.status_code == 429:
+                    raise RateLimited(message, _wait_from(response, detail))
+                raise LLMUnavailable(message)
             async for line in response.aiter_lines():
                 if not line.startswith("data:") or line.strip() == "data: [DONE]":
                     continue
@@ -134,14 +160,20 @@ async def stream_chat(messages: list[dict], tools: list[dict]) -> AsyncIterator[
     if not configured:
         raise LLMUnavailable("No model is configured. Set GEMINI_API_KEY, GROQ_API_KEY or OPENROUTER_API_KEY.")
     for provider in configured:
-        started = False
-        try:
-            async for piece in _stream_one(provider, messages, tools):
-                started = True
-                yield piece
-            return
-        except (LLMUnavailable, httpx.HTTPError, json.JSONDecodeError) as error:
-            log.warning("LLM call failed on %s: %s", provider.name, error)
-            if started:  # text is already on the user's screen, so don't start over elsewhere
+        for attempt in range(2):  # a second try only after a short, announced rate-limit wait
+            started = False
+            try:
+                async for piece in _stream_one(provider, messages, tools):
+                    started = True
+                    yield piece
+                return
+            except (LLMUnavailable, httpx.HTTPError, json.JSONDecodeError) as error:
+                log.warning("LLM call failed on %s: %s", provider.name, error)
+                if started:  # text is already on the user's screen, so don't start over elsewhere
+                    raise LLMUnavailable("The model stopped mid-answer") from error
+                wait = getattr(error, "wait_seconds", None)
+                if attempt == 0 and wait is not None and wait <= MAX_RATE_LIMIT_WAIT:
+                    await asyncio.sleep(wait + 0.5)
+                    continue
                 break
     raise LLMUnavailable("Every configured model is busy or down")
