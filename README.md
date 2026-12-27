@@ -7,7 +7,7 @@ Built for India AI Open, Round 2 (AI Engineer track).
 - **MCP server** at `/mcp` (Streamable HTTP, bearer token per user): the same rules for any AI assistant
 - **Genie** (React, streaming): Twiggy's own agent, which uses only those MCP tools
 
-**Live app:** TODO &nbsp; **MCP endpoint:** TODO`/mcp` &nbsp; **Design notes:** [ARCHITECTURE.md](ARCHITECTURE.md)
+**Live app:** https://twiggy-genie-n4t6.onrender.com &nbsp; **MCP endpoint:** `https://twiggy-genie-n4t6.onrender.com/mcp` &nbsp; **Design notes:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ## Try it
 
