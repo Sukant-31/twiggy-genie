@@ -247,13 +247,13 @@ def search(
     note = ""
     if not matches:
         note = "Nothing matches all of these filters. Tell the user which one to relax; never relax diet or allergens."
+    elif partial:
+        note = (f"No dish matches every word of '{query}' with these filters. These are partial matches: tell the user "
+                "and ask before adding one.")
     if hidden_why and words:
         reasons = "; ".join(f"{n} {reason}" for reason, n in hidden_why.most_common(3))
         note = (f"Dishes matching '{query}' were left out for this user's safety: {reasons}. Tell the user that is "
                 "why, and offer a safe alternative. " + note).strip()
-    elif partial:
-        note = (f"No dish matches every word of '{query}' with these filters. These are partial matches: tell the user "
-                "and ask before adding one.")
     return schemas.SearchResult(restaurants=list(hits.values()), total_matching_dishes=len(matches),
                                 filters_applied=applied, hidden_for_safety=hidden, note=note)
 
