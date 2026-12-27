@@ -206,9 +206,12 @@ async def run_turn(
                     history.append({"role": "assistant", "content": "", "tool_calls": [call]})
                     async for event in use_tool(call_id, "preview_order", "{}"):
                         yield event
-                    ask = "Shall I place this order?"
-                    history.append({"role": "assistant", "content": ask})
-                    yield {"type": "text", "text": "\n\n" + ask}
+                    # Ask, unless the model's own last words already end in a question.
+                    said = next((m["content"] for m in reversed(history) if m["role"] == "assistant" and m["content"]), "")
+                    if not said.rstrip().endswith("?"):
+                        ask = "Shall I place this order?"
+                        history.append({"role": "assistant", "content": ask})
+                        yield {"type": "text", "text": "\n\n" + ask}
         await to_thread.run_sync(_save, conversation_id, history, state)
     # except*, because the MCP client runs in a task group and wraps errors in an ExceptionGroup.
     except* llm.LLMUnavailable as errors:
