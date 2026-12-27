@@ -108,11 +108,11 @@ Read these numbers with care:
 | M1 | Auth, profile, per-user data | Done |
 | M2 | Filters, ETA, lifecycle, closed restaurants | Done |
 | M3 | MCP server with typed schemas and confirmation flow | Done. Full order flow tested with the MCP Inspector CLI, the official Python client (current and legacy protocol) and the `mcp-remote` bridge that Claude Desktop uses. Not yet tried inside the Cursor and Claude Desktop apps |
-| M4 | Multi-turn agent, one clarifying question, preview then "yes" | Built, real-model results pending |
+| M4 | Multi-turn agent, one clarifying question, preview then "yes" | Done. Tested with Gemini and the Groq fallback: "make it two", a paneer swap, Hinglish, an allergen refusal, the second yes over budget |
 | M5 | Guardrails in code | Done |
-| M6 | Eval script | Script done, results pending |
+| M6 | Eval script | Done: 39/40 on all 40 intents, 0 violations (see Evals) |
 | G1–G3 | Tool trace, "my usual", live tracking (SSE) | Done |
-| Bonus | Voice in and out, Hinglish, time-of-day suggestions | Built, needs a check on the live app |
+| Bonus | Voice in and out, Hinglish, time-of-day suggestions | Hinglish and suggestions tested; voice built but not tested (needs a microphone) |
 | – | Group orders | Not built |
 
 Known limits:
