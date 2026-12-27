@@ -9,6 +9,7 @@ PATTERNS = {
     "key assignment": r"(?i)(?:api_key|secret|password|token)\w*\s*[=:]\s*['\"]?[A-Za-z0-9_\-]{24,}",
 }
 ALLOW = ["user:password@host"]
+sys.stdin.reconfigure(errors="replace")  # binary blobs (fonts, images) must not stop the scan
 hits = []
 for n, line in enumerate(sys.stdin, 1):
     if line.startswith("-") or any(a in line for a in ALLOW):
