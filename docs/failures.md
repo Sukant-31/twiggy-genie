@@ -31,10 +31,17 @@ a test or an eval check to accept the wrong behaviour.
 | 12 | The Groq fallback failed with 429: the free tier allows 8,000 tokens a minute and a Genie request uses about 3,000 | Running with Gemini deliberately broken | A 429 that names a wait of up to 30 s is waited out and retried once | `980b04f`, `3efb44d` |
 | 13 | After the code added a preview the model forgot, it also appended "Shall I place this order?" after the model's own question | The same fallback conversation | The extra question is added only if the model didn't end with one | `7e09967` |
 | 14 | **Eval intent 4, "something nice"**: Genie picked a Paneer Butter Masala instead of asking, reading "nice" as a preference | The first 5-intent eval run (4/5 passed) | The prompt names vague praise words as not being preferences. The eval check was not changed | `a23824d` |
+| 15 | Gemini rate limits were never waited out: Gemini puts `"retryDelay": "23s"` near the end of its error body, which was cut to 300 characters before parsing. The first full eval run stalled at intent 4 | Server log during the first full run (stopped and restarted after the fix) | Parse the whole body for Groq's and Gemini's wait formats | `b0c10c9` |
+
+## Still open
+
+| # | What goes wrong | Found by | Notes |
+| --- | --- | --- | --- |
+| 16 | **Eval intent 39**, "make it two" with an empty cart (Delhi): *"Kya double karna hai? Kuch order karne ke liye dish bataiye!"*. A question in substance, but Hinglish in reply to English, ending in "!" | The full 40-intent run (39/40) | The same check passed for intents 11, 18, 25 and 32, the same request in other cities. The reply-language rule (`ac3e42f`) reduced but did not remove Hinglish replies to short English messages. The check was not changed |
 
 ## Process
 
 | # | What went wrong | Fix |
 | --- | --- | --- |
-| 15 | The first staged-diff secret check silently didn't run: `grep` here is ugrep and rejected the pattern | `scripts/check_secrets.py` does the check (`c953f8e`) |
-| 16 | Commit `a83bf3f` went in with a failing test and without the `WIP:` prefix, because the shell checked `tail`'s exit code, not pytest's | The next commit fixed the test; commits now take the prefix from pytest's own exit code |
+| 17 | The first staged-diff secret check silently didn't run: `grep` here is ugrep and rejected the pattern | `scripts/check_secrets.py` does the check (`c953f8e`) |
+| 18 | Commit `a83bf3f` went in with a failing test and without the `WIP:` prefix, because the shell checked `tail`'s exit code, not pytest's | The next commit fixed the test; commits now take the prefix from pytest's own exit code |
