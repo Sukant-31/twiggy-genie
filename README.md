@@ -119,7 +119,7 @@ Read these numbers with care:
 | M5 | Guardrails in code | Done |
 | M6 | Eval script | Done: 39/40 on all 40 intents, 0 violations (see Evals) |
 | G1–G3 | Tool trace, "my usual", live tracking (SSE) | Done |
-| Bonus | Voice in and out, Hinglish, time-of-day suggestions | Hinglish and suggestions tested; voice built but not tested (needs a microphone) |
+| Bonus | Voice in and out, Hinglish, time-of-day suggestions | Hinglish and suggestions tested. Voice in: a fallback for Firefox-based browsers was **added after the submission** (see below); tested with recorded speech in headless Chrome, not yet by hand with a real microphone |
 | – | Group orders | Not built |
 
 Known limits:
@@ -132,7 +132,18 @@ Known limits:
 - Models: Gemini `gemini-3.5-flash-lite` first, Groq `openai/gpt-oss-120b` as fallback. On free tiers both hit
   per-minute limits; a 429 that names a wait of up to 30 s is waited out once. Groq's free tier (8,000 tokens a
   minute, about 3,000 per Genie request) makes the fallback slow: 10 to 45 s per message in our tests.
-- Voice input needs a browser with speech recognition, such as Chrome.
+- **Voice input (changed after the submission, on 27 Dec 2026).** At submission time Speak used only the browser's own
+  speech recognition, so it was hidden in Firefox-based browsers such as Zen, which have none. Now, where the browser
+  has speech recognition (Chrome, Edge, Safari) it is still used. Elsewhere Speak records up to 30 s with
+  `MediaRecorder` and posts the clip to `POST /api/transcribe`, which sends it to Groq's `whisper-large-v3-turbo` with
+  the server's key (the key never reaches the browser) and returns only the text. The endpoint needs a login, refuses
+  clips over 1 MB, and allows 4 clips a minute per user and 8 a minute / 90 a day in total, under Groq's free limits
+  (10 a minute, 100 a day). The audio is held in memory for the request and never stored or logged. The text goes
+  through the normal chat, so a spoken "yes" follows exactly the same rules as a typed one. Whisper turns silence into
+  words ("Altyazı M.K." in our test) and Groq's no-speech score stayed 0, so the browser checks loudness and doesn't
+  send silent clips. Tested in headless Chrome with speech recognition removed (as in Zen) and synthetic speech:
+  blocked mic, silence, a spoken order to a preview, a spoken "yes" to a placed order, and the busy message. Not yet
+  tried by hand in Zen.
 
 ## AI usage log
 
