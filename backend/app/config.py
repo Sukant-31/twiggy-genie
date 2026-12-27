@@ -33,6 +33,12 @@ class Settings(BaseSettings):
     openrouter_api_key: str = ""
     openrouter_model: str = ""
 
+    @field_validator("data_dir")
+    @classmethod
+    def from_repo_root(cls, path: Path) -> Path:
+        """DATA_DIR=data/raw means the repo's data/raw, wherever the server is started from."""
+        return path if path.is_absolute() else ROOT / path
+
     @field_validator("database_url")
     @classmethod
     def use_psycopg(cls, url: str) -> str:
